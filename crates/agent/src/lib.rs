@@ -34,10 +34,11 @@ pub trait Agent: Send + Sync {
     /// otherwise once the current run settles.
     fn blur(&self);
 
-    /// Sends a user message. Resolves once the agent has accepted or
-    /// rejected it; the run's progress arrives as [`Event`]s. Save the
-    /// draft before calling this, so the agent reads the editor's text.
-    fn prompt(&self, text: String) -> BoxFuture<'static, Result<Prompted, Error>>;
+    /// Sends a user message: text, and images when the backend takes them.
+    /// Resolves once the agent has accepted or rejected it; the run's
+    /// progress arrives as [`Event`]s. Save the draft before calling this,
+    /// so the agent reads the editor's text.
+    fn prompt(&self, content: Vec<Content>) -> BoxFuture<'static, Result<Prompted, Error>>;
 
     /// Stops the current run. Its end arrives as [`Event::RunSettled`].
     fn abort(&self) -> BoxFuture<'static, Result<(), Error>>;
@@ -71,6 +72,49 @@ pub trait Agent: Send + Sync {
     /// [`Event::CompactionEnded`], or fails when the agent didn't take the
     /// request.
     fn compact(&self, instructions: String) -> BoxFuture<'static, Result<(), Error>>;
+}
+
+/// A part of a user message, in the order the model reads them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Content {
+    Text(String),
+    Image(Image),
+}
+
+/// An image sent to the model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Image {
+    /// Such as `image/png`.
+    pub media_type: String,
+    /// The image file's bytes, base64-encoded.
+    pub data: String,
+}
+
+impl Content {
+    /// A message of `text` alone.
+    pub fn text(text: impl Into<String>) -> Vec<Content> {
+        vec![Content::Text(text.into())]
+    }
+}
+
+/// The text parts of `content`, joined by newlines.
+pub fn content_text(content: &[Content]) -> String {
+    content
+        .iter()
+        .filter_map(|part| match part {
+            Content::Text(text) => Some(text.as_str()),
+            Content::Image(_) => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The images of `content`, in order.
+pub fn content_images(content: &[Content]) -> impl Iterator<Item = &Image> {
+    content.iter().filter_map(|part| match part {
+        Content::Image(image) => Some(image),
+        Content::Text(_) => None,
+    })
 }
 
 /// Everything an agent reports, across its process restarts.
@@ -158,7 +202,7 @@ pub enum Event {
     },
     /// The agent took a user message into the conversation: the echo of a
     /// prompt, or one the agent started a run with.
-    UserMessage(String),
+    UserMessage(Vec<Content>),
     /// An assistant message starts streaming.
     AssistantStarted,
     /// The streaming message starts another text block.
@@ -203,7 +247,7 @@ pub enum Event {
     /// the next request starts a new process.
     Crashed {
         error: String,
-        failed_prompt: Option<String>,
+        failed_prompt: Option<Vec<Content>>,
     },
 }
 
@@ -230,7 +274,8 @@ pub struct History {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
-    User(String),
+    /// The user's message, images included.
+    User(Vec<Content>),
     Assistant {
         text: String,
         tool_calls: Vec<ToolCall>,

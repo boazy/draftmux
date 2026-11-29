@@ -1576,13 +1576,15 @@ cat > /dev/null
         let spec = LaunchSpec {
             command: Arc::new(move || env.command(&pi)),
             session_file: session_file.to_owned(),
-            extension: resources::pi_extension().unwrap(),
             cwd: cwd.to_owned(),
             agent_dir: profile.to_owned(),
-            draft_path: cwd.join("draft.md"),
-            instructions: None,
-            summary: None,
             context_files: true,
+            draft: Some(draftmux_pi_rpc::DraftExtension {
+                extension: resources::pi_extension().unwrap(),
+                draft_path: cwd.join("draft.md"),
+                instructions: None,
+                summary: None,
+            }),
         };
         let (agent, _events) = Agent::new(spec, Duration::from_secs(60), Duration::from_secs(60));
         let state = block_on(agent.get_state()).expect("get_state");

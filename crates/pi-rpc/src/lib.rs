@@ -14,6 +14,11 @@
 //! `draftmux_agent::Agent` contract the chat uses, keeping pi's wire
 //! messages and history conventions inside this crate.
 //!
+//! [`Agent`] works without a draft too: with no [`LaunchSpec::draft`], pi
+//! runs without the bundled extension, and a host adds its own `-e`
+//! extensions and `--tools` through the [`CommandFactory`]. Prompts can
+//! carry images ([`Agent::prompt_content`]).
+//!
 //! A draft's session is created once at handoff by [`fork`], which forks the
 //! source pi session, blocks until pi has exited and leaves images in tool
 //! results out of the copy.
@@ -25,7 +30,9 @@ mod fork;
 mod images;
 mod protocol;
 
-pub use agent::{Agent, AgentEvent, CommandFactory, Error, LaunchSpec, long_cache_retention};
+pub use agent::{
+    Agent, AgentEvent, CommandFactory, DraftExtension, Error, LaunchSpec, long_cache_retention,
+};
 pub use contract::PiAgent;
 pub use fork::{ForkSpec, Forked, ModelOverride, fork};
 pub use protocol::{AssistantDelta, Disposition, Event, Model, State, ThinkingLevel};

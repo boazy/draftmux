@@ -10,6 +10,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use draftmux_agent::Content;
 use futures::channel::{mpsc, oneshot};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -25,29 +26,38 @@ use crate::protocol::{
 /// environment; the agent adds arguments, cwd and the variables below.
 pub type CommandFactory = Arc<dyn Fn() -> Command + Send + Sync>;
 
-/// Everything needed to start a draft's pi process.
+/// Everything needed to start a pi process.
 pub struct LaunchSpec {
     pub command: CommandFactory,
-    /// The draft's pi session file (`PiSession::session_file` in storage).
+    /// The pi session file (`PiSession::session_file` in storage for a
+    /// draft).
     pub session_file: PathBuf,
+    /// The working directory.
+    pub cwd: PathBuf,
+    /// The pi profile, set as `PI_CODING_AGENT_DIR`.
+    pub agent_dir: PathBuf,
+    /// Off runs pi with `--no-context-files`.
+    pub context_files: bool,
+    /// Runs the bundled extension in draft mode. Without it, pi runs with
+    /// only what `command` adds, such as a host's own `-e` extensions and
+    /// `--tools`.
+    pub draft: Option<DraftExtension>,
+}
+
+/// What the bundled extension needs to run pi on a draft.
+pub struct DraftExtension {
     /// The bundled `pi-extension/draftmux.ts`.
     pub extension: PathBuf,
-    /// The draft's working directory.
-    pub cwd: PathBuf,
-    /// The draft's pi profile, set as `PI_CODING_AGENT_DIR`.
-    pub agent_dir: PathBuf,
     pub draft_path: PathBuf,
     pub instructions: Option<String>,
     /// For a draft started from a summary, the message that carries it
     /// (`draftmux_agent::summary_message`).
     pub summary: Option<String>,
-    /// Off runs pi with `--no-context-files`.
-    pub context_files: bool,
 }
 
 impl LaunchSpec {
-    /// `pi --mode rpc --session <file> -e <ext>` with the environment the
-    /// bundled extension reads (see `pi-extension/README.md`).
+    /// `pi --mode rpc --session <file>`, and for a draft `-e <ext>` with the
+    /// environment the bundled extension reads (see `pi-extension/README.md`).
     fn command(&self) -> Command {
         let mut command = (self.command)();
         command
@@ -58,17 +68,24 @@ impl LaunchSpec {
         if !self.context_files {
             command.arg("--no-context-files");
         }
-        draft_process(
-            &mut command,
-            &DraftProcess {
-                extension: &self.extension,
-                cwd: &self.cwd,
-                agent_dir: &self.agent_dir,
-                draft_path: &self.draft_path,
-                instructions: self.instructions.as_deref(),
-                summary: self.summary.as_deref(),
-            },
-        );
+        match &self.draft {
+            Some(draft) => draft_process(
+                &mut command,
+                &DraftProcess {
+                    extension: &draft.extension,
+                    cwd: &self.cwd,
+                    agent_dir: &self.agent_dir,
+                    draft_path: &draft.draft_path,
+                    instructions: draft.instructions.as_deref(),
+                    summary: draft.summary.as_deref(),
+                },
+            ),
+            None => {
+                command
+                    .current_dir(&self.cwd)
+                    .env("PI_CODING_AGENT_DIR", &self.agent_dir);
+            }
+        }
         command
     }
 }
@@ -134,7 +151,7 @@ pub enum AgentEvent {
     /// leave it twice in the session.
     Crashed {
         error: String,
-        failed_turn: Option<String>,
+        failed_turn: Option<Vec<Content>>,
     },
 }
 
@@ -248,7 +265,7 @@ enum Waiter {
 /// handled, or the run it started settles.
 struct Turn {
     id: String,
-    text: String,
+    content: Vec<Content>,
     started: bool,
     /// pi ignores an abort that arrives before its run exists, so it is sent
     /// again on `agent_start`.
@@ -399,6 +416,15 @@ impl Agent {
         &self,
         text: String,
     ) -> impl Future<Output = Result<Disposition, Error>> + Send + use<> {
+        self.prompt_content(Content::text(text))
+    }
+
+    /// Like [`Agent::prompt`], for text and images. The text parts are sent
+    /// as one message, joined by newlines, and the images after it.
+    pub fn prompt_content(
+        &self,
+        content: Vec<Content>,
+    ) -> impl Future<Output = Result<Disposition, Error>> + Send + use<> {
         let rx = (|| {
             let mut inner = self.shared.lock();
             let live = self.shared.ensure_live(&mut inner)?;
@@ -406,12 +432,18 @@ impl Agent {
                 return Err(Error::Busy);
             }
             let command = protocol::Command::Prompt {
-                message: text.clone(),
+                message: draftmux_agent::content_text(&content),
+                images: draftmux_agent::content_images(&content)
+                    .map(|image| protocol::ImageContent {
+                        data: image.data.clone(),
+                        mime_type: image.media_type.clone(),
+                    })
+                    .collect(),
             };
             let (id, rx) = self.shared.call(live, &command)?;
             live.turn = Some(Turn {
                 id,
-                text,
+                content,
                 started: false,
                 abort_requested: false,
             });
@@ -773,7 +805,7 @@ fn on_message(shared: &Weak<Shared>, generation: u64, message: Message) {
             }
             shared.emit(AgentEvent::Crashed {
                 error,
-                failed_turn: live.turn.map(|turn| turn.text),
+                failed_turn: live.turn.map(|turn| turn.content),
             });
             return;
         }

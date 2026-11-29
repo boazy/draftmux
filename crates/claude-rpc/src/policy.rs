@@ -4,7 +4,9 @@
 //! The agent gets Read, Glob, Grep, Bash, Edit and Write. Edit and Write are
 //! confined to the draft; Bash isn't, so this keeps the agent on the draft
 //! rather than sandboxing it. Bash may not run in the background, since a
-//! process outliving the call escapes the agent's process group.
+//! process outliving the call escapes the agent's process group. The tools
+//! of the in-process MCP servers the agent was launched with are the
+//! host's own, and open.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -31,10 +33,14 @@ pub(crate) struct DraftPolicy {
     /// `draft.md` by renaming over it, so the draft is always the regular
     /// file at this path; a symlink there isn't the draft.
     pinned: PathBuf,
+    /// The name prefixes of the SDK MCP servers' tools, `mcp__<server>__`.
+    mcp_tools: Vec<String>,
 }
 
 impl DraftPolicy {
-    pub(crate) fn new(draft: &Path) -> io::Result<Self> {
+    /// The policy of the draft at `draft`, whose agent serves the SDK MCP
+    /// servers named `mcp_servers`.
+    pub(crate) fn new(draft: &Path, mcp_servers: &[&str]) -> io::Result<Self> {
         let (Some(dir), Some(name)) = (draft.parent(), draft.file_name()) else {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -44,6 +50,10 @@ impl DraftPolicy {
         Ok(Self {
             draft: draft.to_path_buf(),
             pinned: dir.canonicalize()?.join(name),
+            mcp_tools: mcp_servers
+                .iter()
+                .map(|server| crate::mcp::tool_prefix(server))
+                .collect(),
         })
     }
 
@@ -74,6 +84,13 @@ impl DraftPolicy {
                     self.draft.display()
                 )),
             },
+            tool if self.mcp_tools.iter().any(|prefix| {
+                tool.strip_prefix(prefix.as_str())
+                    .is_some_and(|t| !t.is_empty())
+            }) =>
+            {
+                Decision::Allow
+            }
             _ => Decision::Deny(format!(
                 "Draftmux: {tool} isn't available in this draft. Use Read, Glob, Grep or \
                  Bash, and Edit or Write on the draft file."
@@ -159,7 +176,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("draft.md"), "Hi\n").unwrap();
         fs::write(dir.join("meta.json"), "{}").unwrap();
-        let policy = DraftPolicy::new(&dir.join("draft.md")).unwrap();
+        let policy = DraftPolicy::new(&dir.join("draft.md"), &[]).unwrap();
         Fixture {
             _tmp: tmp,
             root,
@@ -283,9 +300,35 @@ mod tests {
     }
 
     #[test]
+    fn the_tools_of_its_own_mcp_servers_are_open() {
+        let f = fixture();
+        let draft = f.root.join("drafts/one/draft.md");
+        let policy = DraftPolicy::new(&draft, &["scenecast"]).unwrap();
+        assert_eq!(
+            policy.decide("mcp__scenecast__frame", &json!({"t": 0})),
+            Decision::Allow
+        );
+        for tool in [
+            "mcp__scenecast__",
+            "mcp__other__frame",
+            "mcp__scenecastx__frame",
+        ] {
+            assert!(
+                matches!(policy.decide(tool, &json!({})), Decision::Deny(_)),
+                "{tool} allowed"
+            );
+        }
+        // Without servers, none are.
+        assert!(matches!(
+            f.policy.decide("mcp__scenecast__frame", &json!({})),
+            Decision::Deny(_)
+        ));
+    }
+
+    #[test]
     fn a_draft_whose_directory_is_gone_is_an_error() {
-        assert!(DraftPolicy::new(Path::new("/nonexistent/one/draft.md")).is_err());
-        assert!(DraftPolicy::new(Path::new("/")).is_err());
+        assert!(DraftPolicy::new(Path::new("/nonexistent/one/draft.md"), &[]).is_err());
+        assert!(DraftPolicy::new(Path::new("/"), &[]).is_err());
     }
 
     #[test]

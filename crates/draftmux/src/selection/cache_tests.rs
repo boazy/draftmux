@@ -200,13 +200,15 @@ fn cache_pi_chat_and_selection_calls_share_it() {
     let spec = LaunchSpec {
         command: Arc::new(|| Command::new("pi")),
         session_file: session_file.clone(),
-        extension: extension.clone(),
         cwd: cwd.clone(),
         agent_dir: agent_dir.clone(),
-        draft_path: draft.join("draft.md"),
-        instructions: None,
-        summary: None,
         context_files: true,
+        draft: Some(draftmux_pi_rpc::DraftExtension {
+            extension: extension.clone(),
+            draft_path: draft.join("draft.md"),
+            instructions: None,
+            summary: None,
+        }),
     };
     let (agent, events) = PiAgent::new(spec, Duration::from_secs(60), Duration::from_secs(300));
     let mut chat = PiChat {

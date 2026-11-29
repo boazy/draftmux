@@ -30,9 +30,9 @@ use std::time::{Duration, Instant};
 
 use draftmux_agent::quote::{self, Quote};
 use draftmux_agent::transcript::{self, Item, Retry, Target, Tool, Transcript};
-use draftmux_agent::{Agent, Event, Events, History, Prompted, ToolKind};
+use draftmux_agent::{Agent, Content, Event, Events, History, Prompted, ToolKind, content_text};
 use draftmux_claude_rpc::{ClaudeAgent, DraftContext, DraftSession, Record};
-use draftmux_pi_rpc::{LaunchSpec, PiAgent};
+use draftmux_pi_rpc::{DraftExtension, LaunchSpec, PiAgent};
 use draftmux_storage::{Backend, ClaudeSession, Draft, PiSession, SourceKind, Store};
 use editor::{Editor, EditorEvent, EditorStyle};
 use futures::{StreamExt, stream};
@@ -770,7 +770,7 @@ impl Chat {
         let agent = match (&session.agent, saved) {
             (_, Err(err)) => Err(format!("Couldn't save the draft before sending: {err}")),
             (Some(Ok(agent)), Ok(saved)) => {
-                session.transcript.sent(text.clone(), saved);
+                session.transcript.sent(Content::text(text.clone()), saved);
                 Ok(agent.clone())
             }
             (Some(Err(err)), Ok(_)) => Err(err.clone()),
@@ -778,7 +778,7 @@ impl Chat {
         };
         match agent {
             Ok(agent) => {
-                let reply = agent.prompt(text);
+                let reply = agent.prompt(Content::text(text));
                 let id = id.clone();
                 cx.spawn(async move |this, cx| {
                     let reply = reply.await;
@@ -801,7 +801,7 @@ impl Chat {
                 .detach();
             }
             Err(err) => {
-                session.transcript.sent(text, String::new());
+                session.transcript.sent(Content::text(text), String::new());
                 session.transcript.send_failed(err);
             }
         }
@@ -1061,7 +1061,7 @@ impl Chat {
             .and_then(|session| session.transcript.retry_at(index))
             .cloned();
         match retry {
-            Some(Retry::Prompt(text)) => cx.emit(ChatEvent::Send(text)),
+            Some(Retry::Prompt(content)) => cx.emit(ChatEvent::Send(content_text(&content))),
             Some(Retry::History) => self.retry_history(cx),
             None => {}
         }
@@ -1123,7 +1123,7 @@ impl Chat {
         let stacked =
             matches!(item, Item::Tool(_)) && index > 0 && matches!(items[index - 1], Item::Tool(_));
         let body = match item {
-            Item::User { text, quotes } => div()
+            Item::User { text, quotes, .. } => div()
                 .flex()
                 .justify_end()
                 .child(
@@ -2724,13 +2724,15 @@ fn pi_agent(
     let spec = LaunchSpec {
         command: Arc::new(move || env.command(&pi)),
         session_file,
-        extension,
         cwd: draft.meta.cwd.clone(),
         agent_dir: pi_session.agent_dir.clone(),
-        draft_path: draft.draft_path(),
-        instructions: draft.meta.settings.instructions.clone(),
-        summary: summary_message(draft),
         context_files: draft.meta.settings.context_files,
+        draft: Some(DraftExtension {
+            extension,
+            draft_path: draft.draft_path(),
+            instructions: draft.meta.settings.instructions.clone(),
+            summary: summary_message(draft),
+        }),
     };
     let (agent, events) = PiAgent::new(spec, IDLE_TIMEOUT, REQUEST_TIMEOUT);
     Ok((Arc::new(agent), events))
@@ -2803,6 +2805,7 @@ fn claude_agent(
             draft, claude,
         ))),
         hooks: Vec::new(),
+        mcp_servers: Vec::new(),
         permission_prompt: false,
         system_prompt: None,
     };
@@ -2896,7 +2899,7 @@ mod tests {
         };
         assert!(needs_activity_row(true, &transcript));
         assert!(!needs_activity_row(false, &transcript));
-        transcript.sent("hello".into(), String::new());
+        transcript.sent(Content::text("hello"), String::new());
         assert!(needs_activity_row(false, &transcript));
         assert_eq!(rows(&transcript), 2);
         apply(&mut transcript, Event::AssistantStarted);
@@ -2916,7 +2919,7 @@ mod tests {
         apply(&mut transcript, Event::RunSettled { aborted: false });
         assert_eq!(rows(&transcript), 2);
         assert!(!needs_activity_row(false, &transcript));
-        transcript.sent("again".into(), String::new());
+        transcript.sent(Content::text("again"), String::new());
         assert!(needs_activity_row(false, &transcript));
         assert_eq!(rows(&transcript), 4);
     }
@@ -2924,7 +2927,7 @@ mod tests {
     #[test]
     fn running_tools_own_the_activity_indicator() {
         let mut transcript = Transcript::default();
-        transcript.sent("hello".into(), String::new());
+        transcript.sent(Content::text("hello"), String::new());
         transcript.apply(
             &Event::ToolStarted(draftmux_agent::ToolCall {
                 id: "read-1".into(),

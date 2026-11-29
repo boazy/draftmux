@@ -56,8 +56,8 @@ use crate::agent::PromptContext;
 use crate::history;
 use crate::policy::{self, Decision, DraftPolicy};
 use crate::{
-    Agent, AgentEvent, Config, Error, HookRequest, LaunchSpec, ModelInfo, PermissionRequest,
-    PreToolUseHook, Tool,
+    Agent, AgentEvent, Config, Error, Hook, HookEvent, HookRequest, LaunchSpec, ModelInfo,
+    PermissionRequest, Tool,
 };
 
 /// The tools of an agent that may edit.
@@ -161,16 +161,19 @@ impl ClaudeAgent {
         if !spec.setting_sources.is_empty() {
             return Err("Claude Code settings can't be loaded for a draft yet".into());
         }
-        let policy = DraftPolicy::new(&context.draft_path).map_err(|err| {
+        let servers: Vec<&str> = spec.mcp_servers.iter().map(|s| s.name.as_str()).collect();
+        let policy = DraftPolicy::new(&context.draft_path, &servers).map_err(|err| {
             format!(
                 "couldn't resolve the draft {}: {err}",
                 context.draft_path.display()
             )
         })?;
         spec.tools = EDITING_TOOLS.to_vec();
-        spec.hooks = vec![PreToolUseHook {
+        spec.hooks = vec![Hook {
+            event: HookEvent::PreToolUse,
             matcher: None,
             timeout: Some(HOOK_TIMEOUT),
+            on_failure: None,
         }];
         spec.permission_prompt = true;
         let (agent, mut raw) = Agent::new(spec, config);
@@ -236,10 +239,12 @@ impl contract::Agent for ClaudeAgent {
 
     fn prompt(
         &self,
-        text: String,
+        content: Vec<contract::Content>,
     ) -> future::BoxFuture<'static, Result<contract::Prompted, contract::Error>> {
         // Claude Code reads slash commands only from plain text.
-        let context = (!text.trim_start().starts_with('/')).then(|| {
+        let command = matches!(content.first(), Some(contract::Content::Text(text))
+            if text.trim_start().starts_with('/'));
+        let context = (!command).then(|| {
             let context = self.context.clone();
             let ledger = self.ledger.clone();
             Box::new(move |first| blocks(&context, &mut ledger.lock().unwrap(), first))
@@ -252,7 +257,7 @@ impl contract::Agent for ClaudeAgent {
                 let _ = read.await;
             }
             agent
-                .prompt_with(text, context)
+                .prompt_with(content, context)
                 .await
                 .map(|()| contract::Prompted::Running)
                 .map_err(error)
@@ -383,7 +388,10 @@ impl contract::Agent for ClaudeAgent {
     ) -> future::BoxFuture<'static, Result<(), contract::Error>> {
         let (tx, rx) = oneshot::channel();
         *self.compaction.lock().unwrap() = Some(tx);
-        let prompt = self.prompt(format!("/compact {}", instructions.trim()));
+        let prompt = self.prompt(contract::Content::text(format!(
+            "/compact {}",
+            instructions.trim()
+        )));
         let compaction = self.compaction.clone();
         async move {
             if let Err(err) = prompt.await {
@@ -869,6 +877,9 @@ impl Observer {
                      draft until Draftmux restarts."
                         .into(),
                 );
+            }
+            name if self.policy.decide(name, &request.input) == Decision::Allow => {
+                request.allow();
             }
             name => {
                 let reason = format!("Draftmux: {name} isn't available in this draft.");

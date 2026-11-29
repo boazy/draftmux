@@ -128,6 +128,7 @@ impl App {
                 transcript: claude.transcript.clone(),
             })),
             hooks: vec![],
+            mcp_servers: vec![],
             permission_prompt: false,
             system_prompt: None,
         };
@@ -191,7 +192,8 @@ impl App {
                 Effect::Prompt { text, saved } => match saved {
                     Ok(_) => {
                         let id = self.session.drafts().current_id().unwrap().to_owned();
-                        block_on(self.agent(&id).prompt(text)).unwrap();
+                        block_on(self.agent(&id).prompt(draftmux_agent::Content::text(text)))
+                            .unwrap();
                         self.session.prompt_accepted(&id);
                     }
                     Err(err) => self.refused.push(err),
