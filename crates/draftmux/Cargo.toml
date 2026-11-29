@@ -14,6 +14,7 @@ clap = { version = "4.6.7", features = ["derive"] }
 draftmux-agent = { path = "../agent" }
 draftmux-claude-rpc = { path = "../claude-rpc" }
 draftmux-core = { path = "../core" }
+draftmux-markup-view = { path = "../markup-view" }
 draftmux-pi-profiles = { path = "../pi-profiles" }
 draftmux-pi-rpc = { path = "../pi-rpc" }
 draftmux-process = { path = "../process" }
@@ -43,12 +44,13 @@ ignored = ["comrak", "embed-resource"]
 embed-resource = "3.0.12"
 
 [dev-dependencies]
+draftmux-markup-view = { path = "../markup-view", features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
 comrak = { version = "0.59", default-features = false }
 
 [features]
 # `draftmux capture`: renders fixture drafts to PNGs.
-capture = ["dep:image", "gpui/test-support", "gpui_platform/test-support"]
+capture = ["dep:image", "draftmux-markup-view/test-support", "gpui/test-support", "gpui_platform/test-support"]
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

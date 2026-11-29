@@ -11,8 +11,8 @@ use gpui::{
 };
 use markup::Document;
 
-use crate::block_cache::BlockCache;
 use crate::markup_view::{self, Marks, Redline, RedlineColors, SelectBody};
+use draftmux_markup_view::block_cache::BlockCache;
 use draftmux_ui::inline_text::{HunkClick, MarkHandlers};
 use draftmux_ui::selectable::{self, TextSelection};
 use draftmux_ui::theme;

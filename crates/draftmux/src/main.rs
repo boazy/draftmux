@@ -2,7 +2,6 @@ mod about_window;
 mod app_settings;
 mod assets;
 mod blank;
-mod block_cache;
 #[cfg(feature = "capture")]
 mod capture;
 mod changes;

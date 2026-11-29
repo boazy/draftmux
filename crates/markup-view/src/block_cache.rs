@@ -13,7 +13,7 @@ use gpui::{
 };
 use markup::Block;
 
-use crate::markup_view::{Marks, TextMark};
+use crate::{Marks, TextMark};
 
 /// Measurements, selection text and scroll state shared by all frames of a block.
 pub struct CachedBlock {
@@ -279,7 +279,7 @@ mod tests {
 
     #[test]
     fn a_block_whose_marks_change_is_measured_again() {
-        use crate::markup_view::Mark;
+        use crate::Mark;
         let mut cache = measured(&["a", "b", "c"]);
         let mark = |hunk| TextMark {
             path: vec![1],

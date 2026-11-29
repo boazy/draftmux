@@ -1487,6 +1487,7 @@ dependencies = [
  "draftmux-agent",
  "draftmux-claude-rpc",
  "draftmux-core",
+ "draftmux-markup-view",
  "draftmux-pi-profiles",
  "draftmux-pi-rpc",
  "draftmux-process",
@@ -1553,6 +1554,16 @@ dependencies = [
  "markup",
  "similar",
  "tempfile",
+]
+
+[[package]]
+name = "draftmux-markup-view"
+version = "0.1.0"
+dependencies = [
+ "draftmux-ui",
+ "editor",
+ "gpui",
+ "markup",
 ]
 
 [[package]]
