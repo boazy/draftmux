@@ -1480,7 +1480,6 @@ dependencies = [
  "anyhow",
  "arboard",
  "async-channel",
- "block2 0.6.2",
  "chrono",
  "clap",
  "claude-convert",
@@ -1493,6 +1492,7 @@ dependencies = [
  "draftmux-process",
  "draftmux-settings",
  "draftmux-storage",
+ "draftmux-ui",
  "dunce",
  "editor",
  "embed-resource",
@@ -1613,6 +1613,20 @@ dependencies = [
  "sha2",
  "tempfile",
  "uuid",
+]
+
+[[package]]
+name = "draftmux-ui"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "block2 0.6.2",
+ "editor",
+ "gpui",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "tempfile",
 ]
 
 [[package]]

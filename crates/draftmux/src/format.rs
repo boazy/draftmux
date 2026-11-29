@@ -12,8 +12,8 @@ use gpui::{
 };
 
 use crate::assets::CHEVRON_ICON;
-use crate::menu::{MenuItem, menu_panel};
-use crate::theme;
+use draftmux_ui::menu::{MenuItem, menu_panel};
+use draftmux_ui::theme;
 
 actions!(format, [Format]);
 

@@ -45,19 +45,19 @@ use gpui::{
 use shell_env::ShellEnv;
 
 use crate::assets::{
-    CHEVRON_ICON, CLAUDE_CODE_ICON, CLOSE_ICON, PI_ICON, QUOTE_ICON, SEND_ICON, SPINNER_ARC_ICON,
-    SPINNER_TRACK_ICON, STOP_ICON, TOOL_BASH_ICON, TOOL_EDIT_ICON, TOOL_OTHER_ICON, TOOL_READ_ICON,
-    TOOL_WRITE_ICON,
+    CHEVRON_ICON, CLAUDE_CODE_ICON, CLOSE_ICON, PI_ICON, QUOTE_ICON, SEND_ICON, STOP_ICON,
+    TOOL_BASH_ICON, TOOL_EDIT_ICON, TOOL_OTHER_ICON, TOOL_READ_ICON, TOOL_WRITE_ICON,
 };
-use crate::bounce::{Bounce, ListBounce};
 use crate::chat_model::{self, ChatModel};
-use crate::chrome::shadow;
 use crate::edit_changes::{self, EditChange, EditHunk};
 use crate::markup_view::{self, MarkupStyle, SelectBody};
 use crate::profiles::ProfileCatalog;
-use crate::scrollbar::{ScrollbarState, Source, scrollbar};
-use crate::selectable::{self, Scroller, TextSelection};
-use crate::theme::{self, MONO, Palette, Theme};
+use draftmux_ui::activity::{WAVE_PERIOD, WAVE_STAGGER, spinner, wave};
+use draftmux_ui::bounce::{Bounce, ListBounce};
+use draftmux_ui::scrollbar::{ScrollbarState, Source, scrollbar};
+use draftmux_ui::selectable::{self, Scroller, TextSelection};
+use draftmux_ui::shadow;
+use draftmux_ui::theme::{self, MONO, Palette, Theme};
 
 actions!(chat, [Send, Stop, CompactSession]);
 
@@ -1354,7 +1354,7 @@ impl Chat {
                             .font_family(MONO)
                             .text_size(px(12. * zoom))
                             .text_color(palette.text)
-                            .tooltip(crate::tooltip::text(full))
+                            .tooltip(draftmux_ui::tooltip::text(full))
                             .child(target),
                     ),
             )
@@ -1441,7 +1441,7 @@ impl Chat {
             .flex()
             .flex_col()
             .child(row)
-            .child(crate::fold::fold(
+            .child(draftmux_ui::fold::fold(
                 ("tool-fold", index),
                 tool.expanded,
                 false,
@@ -1518,7 +1518,7 @@ impl Chat {
                             .px(px(4.))
                             .h(px(22.))
                             .rounded(px(5.))
-                            .tooltip(crate::tooltip::text(if busy {
+                            .tooltip(draftmux_ui::tooltip::text(if busy {
                                 "Can't switch agents while the agent is working"
                             } else if claude {
                                 "Switch to Pi"
@@ -1545,7 +1545,7 @@ impl Chat {
                         .line_height(px(16.))
                         .text_color(palette.muted)
                         .text_ellipsis()
-                        .tooltip(crate::tooltip::text(path))
+                        .tooltip(draftmux_ui::tooltip::text(path))
                         .child(label),
                 )
             })
@@ -1582,7 +1582,7 @@ impl Chat {
             .when(open, |chip| chip.bg(palette.hover))
             .active(|style| style.opacity(0.8))
             .when(!open, |chip| {
-                chip.tooltip(crate::tooltip::text(
+                chip.tooltip(draftmux_ui::tooltip::text(
                     "Conversation size. Click to compact it.",
                 ))
             })
@@ -1676,7 +1676,7 @@ impl Chat {
                         .child(button_label)
                         .when(busy, |button| {
                             button.opacity(0.5).when(!compacting, |button| {
-                                button.tooltip(crate::tooltip::text("Waiting for the reply"))
+                                button.tooltip(draftmux_ui::tooltip::text("Waiting for the reply"))
                             })
                         })
                         .when(!busy, |button| {
@@ -1716,8 +1716,8 @@ impl Chat {
                             .border_color(palette.line_strong)
                             .bg(palette.control)
                             .shadow(vec![
-                                crate::chrome::shadow(theme::hex(0x00000033), 0., 0., 0.5),
-                                crate::chrome::shadow(theme::hex(0x00000029), 6., 18., 0.),
+                                draftmux_ui::shadow(theme::hex(0x00000033), 0., 0., 0.5),
+                                draftmux_ui::shadow(theme::hex(0x00000029), 6., 18., 0.),
                             ])
                             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                                 this.quotes_listed.set(false);
@@ -1747,7 +1747,7 @@ impl Chat {
             .text_color(palette.text)
             .hover(|style| style.bg(palette.control_hover))
             .active(|style| style.opacity(0.8))
-            .tooltip(crate::tooltip::text("Show the attached selections"))
+            .tooltip(draftmux_ui::tooltip::text("Show the attached selections"))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|this, _, _, cx| {
                 this.quotes_listed.set(!this.quotes_listed.get());
@@ -1809,7 +1809,7 @@ impl Chat {
                     .rounded(px(4.))
                     .hover(|style| style.bg(palette.control_hover).text_color(palette.text))
                     .active(|style| style.opacity(0.8))
-                    .tooltip(crate::tooltip::text(if single {
+                    .tooltip(draftmux_ui::tooltip::text(if single {
                         "Don't attach the selection"
                     } else {
                         "Don't attach these selections"
@@ -2056,7 +2056,7 @@ impl Render for Chat {
                                             .justify_center()
                                             .hover(|style| style.bg(palette.control_hover))
                                             .active(|style| style.opacity(0.8))
-                                            .tooltip(crate::tooltip::text("Jump to latest"))
+                                            .tooltip(draftmux_ui::tooltip::text("Jump to latest"))
                                             .on_click(move |_, window, _| {
                                                 list.set_follow_mode(FollowMode::Tail);
                                                 window.refresh();
@@ -2203,7 +2203,7 @@ fn close_button(
         .rounded(px(4.))
         .hover(|style| style.bg(palette.control_hover))
         .active(|style| style.opacity(0.8))
-        .tooltip(crate::tooltip::text(tooltip))
+        .tooltip(draftmux_ui::tooltip::text(tooltip))
         .child(
             svg()
                 .path(CLOSE_ICON)
@@ -2286,11 +2286,6 @@ fn same_path(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// How long the brightness wave takes to cross the activity label.
-pub(crate) const WAVE_PERIOD: f32 = 1.8;
-/// How far behind its predecessor each letter of the label brightens.
-const WAVE_STAGGER: f32 = 0.045;
-
 /// A streamed reply occupies the waiting slot itself. Tools have their own
 /// spinner; after a tool finishes, show that pi is thinking again.
 fn needs_activity_row(starting: bool, transcript: &Transcript) -> bool {
@@ -2346,46 +2341,6 @@ fn activity_row(session: &Session, palette: &Palette, zoom: f32) -> AnyElement {
         },
     )
     .into_any_element()
-}
-
-/// The wave's brightness at `time` seconds: rises over the first 15% of
-/// each period, settles by 40%, then rests.
-pub(crate) fn wave(time: f32) -> f32 {
-    let p = time.rem_euclid(WAVE_PERIOD) / WAVE_PERIOD;
-    let rise = if p < 0.15 {
-        p / 0.15
-    } else if p < 0.4 {
-        1. - (p - 0.15) / 0.25
-    } else {
-        0.
-    };
-    rise * rise * (3. - 2. * rise)
-}
-
-/// A grey ring with a turning accent arc, 11px unless resized with `.size`.
-pub(crate) fn spinner(palette: &Palette) -> gpui::Div {
-    div()
-        .size(px(11.))
-        .relative()
-        .child(
-            svg()
-                .absolute()
-                .size_full()
-                .path(SPINNER_TRACK_ICON)
-                .text_color(palette.spinner_track),
-        )
-        .child(
-            svg()
-                .absolute()
-                .size_full()
-                .path(SPINNER_ARC_ICON)
-                .text_color(palette.accent)
-                .with_animation(
-                    "spin",
-                    Animation::new(Duration::from_millis(700)).repeat(),
-                    |svg, delta| svg.with_transformation(Transformation::rotate(percentage(delta))),
-                ),
-        )
 }
 
 fn stat(text: String, color: Hsla, background: Hsla, zoom: f32) -> impl IntoElement {
@@ -2488,7 +2443,7 @@ fn summary_row(
         .flex()
         .flex_col()
         .child(label)
-        .child(crate::fold::fold(
+        .child(draftmux_ui::fold::fold(
             ("summary-fold", index),
             expanded,
             false,
@@ -2587,7 +2542,7 @@ fn changes_body(
                     let draft = draft.clone();
                     row.hover(|style| style.bg(palette.hover))
                         .active(|style| style.opacity(0.8))
-                        .tooltip(crate::tooltip::text("Show in draft"))
+                        .tooltip(draftmux_ui::tooltip::text("Show in draft"))
                         .on_click(move |_, _, cx| {
                             draft.update(cx, |editor, cx| {
                                 editor.reveal(target.clone(), cx);
@@ -2979,43 +2934,5 @@ mod tests {
             ),
             "draft.md"
         );
-    }
-
-    #[test]
-    fn shimmer_can_reach_full_contrast_in_both_themes() {
-        for dark in [false, true] {
-            let palette = Palette::resolve(dark, false);
-            let base = palette.chat.blend(palette.muted);
-            assert_eq!(base.a, 1.);
-            assert_eq!(base.blend(palette.text.opacity(wave(0.))), base);
-            assert_eq!(base.blend(palette.text.opacity(1.)), palette.text);
-            assert_ne!(base, palette.text);
-        }
-    }
-
-    #[test]
-    fn activity_labels_rest_at_the_reduced_motion_phase() {
-        for text in ["Starting pi…", "Thinking…"] {
-            for (ix, _) in text.chars().enumerate() {
-                assert_eq!(wave(-(ix as f32) * WAVE_STAGGER), 0.);
-            }
-        }
-    }
-
-    #[test]
-    fn wave_is_bounded_and_continuous_at_the_loop() {
-        for step in -1800..3600 {
-            assert!((0.0..=1.0).contains(&wave(step as f32 / 1000.)));
-        }
-        assert!((wave(WAVE_PERIOD - 0.0001) - wave(0.0001)).abs() < 0.001);
-    }
-
-    #[test]
-    fn wave_rises_settles_and_rests_each_period() {
-        assert_eq!(wave(0.), 0.);
-        assert!((wave(0.15 * WAVE_PERIOD) - 1.).abs() < 1e-4);
-        assert_eq!(wave(0.5 * WAVE_PERIOD), 0.);
-        // Letters behind the first wrap into the previous period.
-        assert!((wave(-0.85 * WAVE_PERIOD) - 1.).abs() < 1e-4);
     }
 }

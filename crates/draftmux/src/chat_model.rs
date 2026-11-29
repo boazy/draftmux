@@ -22,10 +22,10 @@ use gpui::{
 };
 
 use crate::assets::CHEVRON_ICON;
-use crate::menu::{MenuItem, menu_panel};
 use crate::model_picker::{ModelPicker, PickerEvent};
 use crate::profiles::ModelList;
-use crate::theme;
+use draftmux_ui::menu::{MenuItem, menu_panel};
+use draftmux_ui::theme;
 
 /// The kind of agent the label is for.
 pub enum Backend {
@@ -430,7 +430,7 @@ impl Render for ChatModel {
                     .min_w_0()
                     .flex()
                     .cursor_pointer()
-                    .tooltip(crate::tooltip::text(self.tooltip()))
+                    .tooltip(draftmux_ui::tooltip::text(self.tooltip()))
                     .when(self.switching, |label| label.opacity(0.5))
                     .when(!self.switching, |label| {
                         label.active(|style| style.opacity(0.8))
@@ -471,7 +471,7 @@ impl Render for ChatModel {
                             .px(px(4.))
                             .rounded(px(5.))
                             .when(!menu_open, |button| {
-                                button.tooltip(crate::tooltip::text(tooltip))
+                                button.tooltip(draftmux_ui::tooltip::text(tooltip))
                             })
                             .child(thinking)
                             .when(self.switching, |button| button.opacity(0.5))

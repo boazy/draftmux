@@ -28,13 +28,14 @@ use draftmux_core::history::Recorded;
 use draftmux_core::outside::{Choice, Question};
 use draftmux_core::session::{Effect, Outcome, Session};
 use draftmux_storage::{FileSave, Store, Target};
+use draftmux_ui::shadow;
 use editor::{Editor, EditorEvent, Redo, Undo};
 use gpui::{
-    Anchor, Animation, AnimationExt, AnyElement, App, BoxShadow, Context, CursorStyle, Div,
-    DragMoveEvent, Empty, Entity, FocusHandle, Focusable, FontWeight, Hsla, KeyBinding,
-    MouseButton, Pixels, Point, PromptLevel, ScrollHandle, SharedString, Stateful, StyleRefinement,
-    Subscription, Task, Transformation, Window, WindowControlArea, actions, anchored, deferred,
-    div, ease_out_quint, percentage, point, prelude::*, px, svg,
+    Anchor, Animation, AnimationExt, AnyElement, App, Context, CursorStyle, Div, DragMoveEvent,
+    Empty, Entity, FocusHandle, Focusable, FontWeight, Hsla, KeyBinding, MouseButton, Pixels,
+    Point, PromptLevel, ScrollHandle, SharedString, Stateful, StyleRefinement, Subscription, Task,
+    Transformation, Window, WindowControlArea, actions, anchored, deferred, div, ease_out_quint,
+    percentage, point, prelude::*, px, svg,
 };
 use markup::Document;
 
@@ -44,18 +45,18 @@ use crate::chat::{Chat, ChatEvent};
 use crate::copy::{self, Copy};
 use crate::drafts::{self, tilde};
 use crate::edit;
-use crate::file_watch;
 use crate::format::{Format, Formatter, Wrap};
 use crate::markup_view;
-use crate::menu::{MenuItem, menu_panel};
-use crate::scrollbar::{ScrollbarState, Source, scrollbar};
-use crate::selectable::{
-    Pos, Scroller, SelectionChanged, SelectionStarted, TextSelection, TextsChanged,
-};
 use crate::selection_popover::{SelectionPopover, SelectionPopoverEvent};
 use crate::source_map::SourceMap;
-use crate::theme::{self, Palette};
 use crate::update::{self, Updater};
+use draftmux_ui::file_watch;
+use draftmux_ui::menu::{MenuItem, menu_panel};
+use draftmux_ui::scrollbar::{ScrollbarState, Source, scrollbar};
+use draftmux_ui::selectable::{
+    Pos, Scroller, SelectionChanged, SelectionStarted, TextSelection, TextsChanged,
+};
+use draftmux_ui::theme::{self, Palette};
 
 actions!(
     chrome,
@@ -1857,7 +1858,7 @@ impl Chrome {
                             .rounded(px(6.))
                             .hover(|style| style.bg(palette.hover))
                             .active(|style| style.opacity(0.8))
-                            .tooltip(crate::tooltip::text(if self.show_sidebar {
+                            .tooltip(draftmux_ui::tooltip::text(if self.show_sidebar {
                                 editor::by_platform!("Hide Sidebar (⌘\\)", "Hide Sidebar (Ctrl+\\)")
                             } else {
                                 editor::by_platform!("Show Sidebar (⌘\\)", "Show Sidebar (Ctrl+\\)")
@@ -1930,7 +1931,7 @@ impl Chrome {
                     .group("toggle-editor")
                     .hover(|style| style.bg(palette.hover))
                     .active(|style| style.opacity(0.8))
-                    .tooltip(crate::tooltip::text(if self.show_editor {
+                    .tooltip(draftmux_ui::tooltip::text(if self.show_editor {
                         editor::by_platform!("Hide Markdown (⌥⌘E)", "Hide Markdown (Ctrl+Alt+E)")
                     } else {
                         editor::by_platform!("Show Markdown (⌥⌘E)", "Show Markdown (Ctrl+Alt+E)")
@@ -1959,7 +1960,7 @@ impl Chrome {
                     .group("toggle-preview")
                     .hover(|style| style.bg(palette.hover))
                     .active(|style| style.opacity(0.8))
-                    .tooltip(crate::tooltip::text(if self.show_preview {
+                    .tooltip(draftmux_ui::tooltip::text(if self.show_preview {
                         editor::by_platform!("Hide Preview (⌥⌘P)", "Hide Preview (Ctrl+Alt+P)")
                     } else {
                         editor::by_platform!("Show Preview (⌥⌘P)", "Show Preview (Ctrl+Alt+P)")
@@ -2153,18 +2154,6 @@ fn github_menu_panel(
                 .ok();
         },
     )
-}
-
-/// A box shadow of `color` moved down by `y`. A zero blur with a spread draws
-/// a hairline ring.
-pub(crate) fn shadow(color: Hsla, y: f32, blur: f32, spread: f32) -> BoxShadow {
-    BoxShadow {
-        color,
-        offset: point(px(0.), px(y)),
-        blur_radius: px(blur),
-        spread_radius: px(spread),
-        inset: false,
-    }
 }
 
 /// The sidebar strip, shared by the toolbar and the body so the two read as

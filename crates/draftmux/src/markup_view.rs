@@ -31,9 +31,11 @@ use crate::assets::{
     CHECK_ICON, LINK_ICON, SLACK_COPY_ICON,
 };
 use crate::block_cache::BlockCache;
-use crate::inline_text::{Chip, Icon, InlineText, MarkHandlers, Segment, SegmentMark, is_emoji};
-use crate::selectable::{Select, TextRegistry, TextSelection};
-use crate::theme::Palette;
+use draftmux_ui::inline_text::{
+    Chip, Icon, InlineText, MarkHandlers, Segment, SegmentMark, is_emoji,
+};
+use draftmux_ui::selectable::{Select, TextRegistry, TextSelection};
+use draftmux_ui::theme::Palette;
 
 /// Visual parameters for one target platform.
 pub struct MarkupStyle {
@@ -447,22 +449,6 @@ impl AlertColors {
     }
 }
 
-impl Chip {
-    fn zoomed(self, zoom: f32) -> Self {
-        Self {
-            pad_x: self.pad_x * zoom,
-            pad_top: self.pad_top * zoom,
-            pad_bottom: self.pad_bottom * zoom,
-            icon: self.icon.map(|icon| Icon {
-                size: icon.size * zoom,
-                gap: icon.gap * zoom,
-                ..icon
-            }),
-            ..self
-        }
-    }
-}
-
 impl InlineBox {
     fn zoomed(self, zoom: f32) -> Self {
         Self {
@@ -516,7 +502,7 @@ impl MarkupStyle {
         Self {
             background: c(0xffffffff, 0x0d1117ff),
             font_family: editor::platform::ui_font(),
-            mono_family: crate::theme::MONO.into(),
+            mono_family: draftmux_ui::theme::MONO.into(),
             text_size: px(14.),
             line_height: 1.5,
             heading_scale: [2., 1.5, 1.25, 1., 0.875, 0.85],
@@ -2871,14 +2857,14 @@ mod tests {
     /// selected.
     fn redline_style(target: Target, marks: Rc<super::Marks>, hunks: usize) -> super::MarkupStyle {
         use super::{Redline, RedlineColors};
-        use crate::inline_text::MarkHandlers;
+        use draftmux_ui::inline_text::MarkHandlers;
         let mut style = super::style(target, false);
         style.redline = Some(Rc::new(Redline {
             marks,
             selected: None,
             hovered: None,
             kept: vec![false; hunks],
-            colors: RedlineColors::new(&crate::theme::Palette::light()),
+            colors: RedlineColors::new(&draftmux_ui::theme::Palette::light()),
             handlers: Rc::new(MarkHandlers {
                 click: Rc::new(|_, _, _| {}),
                 hover: Rc::new(|_, _| {}),
@@ -3042,8 +3028,8 @@ mod tests {
     #[test]
     fn only_a_point_draws_a_bar() {
         use super::{Mark, Redline, RedlineColors, Segment};
-        use crate::inline_text::MarkHandlers;
-        use crate::theme::Palette;
+        use draftmux_ui::inline_text::MarkHandlers;
+        use draftmux_ui::theme::Palette;
         let redline = Redline {
             marks: Rc::default(),
             selected: Some(0),

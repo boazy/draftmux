@@ -47,7 +47,7 @@ impl State {
     /// Starts easing from the height shown now to the current target.
     fn restart(&mut self, from: Pixels, now: Instant) {
         self.from = from;
-        self.start = (!crate::platform::reduce_motion()).then_some(now);
+        self.start = (!crate::system::reduce_motion()).then_some(now);
     }
 }
 

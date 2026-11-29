@@ -31,9 +31,9 @@ use crate::app_settings::AppSettings;
 use crate::assets::{FOLDER_ICON, GEAR_ICON, GLOBE_ICON, PLUS_ICON, SPARK_ICON};
 use crate::model_picker::{ModelPicker, PickerEvent};
 use crate::profiles::{ModelList, ProfileCatalog};
-use crate::scrollbar::{ScrollbarState, scrollbar};
-use crate::theme::{self, MONO, Palette};
 use crate::update::{self, Origin, Updater};
+use draftmux_ui::scrollbar::{ScrollbarState, scrollbar};
+use draftmux_ui::theme::{self, MONO, Palette};
 use widgets::*;
 
 actions!(settings, [OpenSettings, CloseSettings]);
@@ -2119,7 +2119,7 @@ impl Render for SettingsWindow {
                                     ),
                             )
                             .child(scrollbar(
-                                crate::scrollbar::Source::Handle(self.scroll.clone()),
+                                draftmux_ui::scrollbar::Source::Handle(self.scroll.clone()),
                                 &self.scrollbar,
                             )),
                     ),
@@ -2162,7 +2162,7 @@ fn update_row(c: &Colors, cx: &mut Context<SettingsWindow>) -> AnyElement {
             .child(glyph)
             .into_any_element()
     };
-    let spinner = || crate::chat::spinner(c).into_any_element();
+    let spinner = || draftmux_ui::activity::spinner(c).into_any_element();
     let check_now = || {
         push_button(c, "check-now", "Check Now", move |_, _, cx| {
             Updater::global(cx).update(cx, |updater, cx| updater.check(Origin::Settings, cx));

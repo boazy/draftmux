@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{AnyView, App, Context, SharedString, Window, div, ease_out_quint, prelude::*, px};
 
-use crate::chrome::shadow;
+use crate::shadow;
 use crate::theme::{self, hex};
 
 /// How long a tooltip takes to fade in.

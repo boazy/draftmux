@@ -8,7 +8,7 @@ use gpui::{
     anchored, div, ease_out_quint, point, prelude::*, px,
 };
 
-use crate::chrome::shadow;
+use crate::shadow;
 use crate::theme::{Palette, hex};
 
 #[derive(Clone)]

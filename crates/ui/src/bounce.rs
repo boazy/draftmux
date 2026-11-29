@@ -396,8 +396,7 @@ impl Element for ListBounce {
     ) -> Hitbox {
         let offset = {
             let mut state = self.state.borrow_mut();
-            if crate::platform::reduce_motion() || self.list.max_offset_for_scrollbar().y <= px(0.)
-            {
+            if crate::system::reduce_motion() || self.list.max_offset_for_scrollbar().y <= px(0.) {
                 state.reset();
             }
             if state.step(cx.background_executor().now()) {
@@ -461,17 +460,16 @@ impl Element for ListBounce {
                     f32::from(y - before.y)
                 }
             };
-            let changed = if crate::platform::reduce_motion()
-                || matches!(event.delta, ScrollDelta::Lines(_))
-            {
-                let displaced = state.offset() != 0.;
-                state.reset();
-                scroll(f32::from(delta.y));
-                displaced
-            } else {
-                let now = cx.background_executor().now();
-                state.packet(f32::from(delta.y), event.touch_phase, height, now, scroll)
-            };
+            let changed =
+                if crate::system::reduce_motion() || matches!(event.delta, ScrollDelta::Lines(_)) {
+                    let displaced = state.offset() != 0.;
+                    state.reset();
+                    scroll(f32::from(delta.y));
+                    displaced
+                } else {
+                    let now = cx.background_executor().now();
+                    state.packet(f32::from(delta.y), event.touch_phase, height, now, scroll)
+                };
             let scrolled = list.scroll_px_offset_for_scrollbar() != before;
             drop(state);
             cx.stop_propagation();

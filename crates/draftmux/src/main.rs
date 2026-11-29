@@ -3,7 +3,6 @@ mod app_settings;
 mod assets;
 mod blank;
 mod block_cache;
-mod bounce;
 #[cfg(feature = "capture")]
 mod capture;
 mod changes;
@@ -17,16 +16,12 @@ mod diagnostics;
 mod drafts;
 mod edit;
 mod edit_changes;
-mod file_watch;
 mod focus;
-mod fold;
 mod format;
 mod help_window;
-mod inline_text;
 mod ipc;
 mod list;
 mod markup_view;
-mod menu;
 mod model_picker;
 mod open;
 #[cfg(test)]
@@ -40,8 +35,6 @@ mod resources;
 mod restore;
 mod sample;
 mod save;
-mod scrollbar;
-mod selectable;
 mod selection;
 mod selection_popover;
 mod settings_window;
@@ -50,8 +43,6 @@ mod single_window;
 mod skill;
 mod source;
 mod source_map;
-mod theme;
-mod tooltip;
 mod update;
 
 use std::io::{self, Write};
@@ -61,6 +52,7 @@ use std::process::ExitCode;
 use anyhow::{Context as _, Result};
 use clap::{CommandFactory, Parser, Subcommand};
 use draftmux_storage::Store;
+use draftmux_ui::{menu, selectable, theme};
 
 use gpui::{
     App, KeyBinding, Menu, MenuItem, SharedString, TitlebarOptions, WindowBackgroundAppearance,

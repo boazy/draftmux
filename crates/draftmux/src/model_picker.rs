@@ -14,7 +14,7 @@ use gpui::{
 };
 
 use crate::profiles::ModelList;
-use crate::theme;
+use draftmux_ui::theme;
 
 actions!(model_picker, [Dismiss]);
 

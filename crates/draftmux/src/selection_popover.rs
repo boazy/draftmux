@@ -82,12 +82,12 @@ use crate::app_settings::AppSettings;
 use crate::assets::{COMMENT_ICON, SEND_ICON};
 use crate::markup_view::{self, MarkupStyle};
 use crate::resources;
-use crate::selectable::{SelectionStarted, TextSelection, TrackedClicked};
 use crate::selection::{
     self, Action as SelectionAction, Agent, Backend as SelectionBackend, Request, SelectionConfig,
     Warm,
 };
-use crate::theme::{self, Palette};
+use draftmux_ui::selectable::{SelectionStarted, TextSelection, TrackedClicked};
+use draftmux_ui::theme::{self, Palette};
 
 actions!(
     selection_popover,
@@ -157,7 +157,7 @@ const MODE_FADE: Duration = Duration::from_millis(160);
 pub fn init(cx: &mut App) {
     let mut bindings = Vec::new();
     // The editor, or the preview when the selection was made there.
-    for focused in ["Editor", crate::selectable::KEY_CONTEXT] {
+    for focused in ["Editor", draftmux_ui::selectable::KEY_CONTEXT] {
         let requests = Some(format!("{REQUESTS_CONTEXT} > {focused}"));
         bindings.extend([
             KeyBinding::new("alt-down", NextRequest, requests.as_deref()),
@@ -2440,7 +2440,7 @@ impl SelectionPopover {
                 .gap(px(8.))
                 .text_color(palette.muted)
                 .whitespace_nowrap()
-                .child(crate::chat::spinner(&palette).size(px(13.)))
+                .child(draftmux_ui::activity::spinner(&palette).size(px(13.)))
                 .child(label.clone())
                 .into_any_element(),
             Mode::Results(options) => {
@@ -2549,7 +2549,7 @@ fn running_footer(label: &SharedString, palette: &Palette) -> gpui::Div {
             .text_size(px(11.))
             .text_color(palette.faint)
             .whitespace_nowrap()
-            .child(crate::chat::spinner(palette))
+            .child(draftmux_ui::activity::spinner(palette))
             .child(label.clone())
             .child(div().ml(px(4.)).child("esc later"))
             .child(DISCARD_HINT),
@@ -2774,7 +2774,7 @@ fn badge_frame() -> Div {
 /// failed.
 fn badge_status(status: Status, palette: &Palette) -> AnyElement {
     match status {
-        Status::Running => crate::chat::spinner(palette).into_any_element(),
+        Status::Running => draftmux_ui::activity::spinner(palette).into_any_element(),
         Status::Ready => div()
             .size(px(6.))
             .rounded_full()
@@ -3795,7 +3795,7 @@ mod tests {
         let config = tempfile::tempdir().unwrap();
         cx.update(|cx| {
             crate::app_settings::init(config.path().to_owned(), cx);
-            crate::theme::init(cx);
+            draftmux_ui::theme::init(cx);
             editor::init(cx);
             init(cx);
         });
@@ -3968,7 +3968,7 @@ mod tests {
         let config = tempfile::tempdir().unwrap();
         cx.update(|cx| {
             crate::app_settings::init(config.path().to_owned(), cx);
-            crate::theme::init(cx);
+            draftmux_ui::theme::init(cx);
             editor::init(cx);
             init(cx);
         });

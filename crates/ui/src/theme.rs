@@ -13,7 +13,7 @@
 use std::rc::Rc;
 
 use crate::menu::{MenuItem, menu_panel};
-use crate::platform;
+use crate::system;
 /// The monospaced font for code, paths and model names.
 pub use editor::platform::MONO;
 use editor::{ContextMenuItem, Editor, EditorStyle};
@@ -32,7 +32,7 @@ pub struct Theme {
     /// default.
     pub zoom: f32,
     /// Keeps the accessibility display options observer registered.
-    _observer: platform::AppearanceObserver,
+    _observer: system::AppearanceObserver,
 }
 
 impl Global for Theme {}
@@ -48,9 +48,9 @@ pub fn palette(cx: &App) -> &Palette {
 /// Reads the system appearance and accessibility settings before opening
 /// windows, and starts following accessibility display option changes.
 pub fn init(cx: &mut App) {
-    cx.set_reduce_motion(platform::reduce_motion());
-    let observer = platform::observe_appearance(cx);
-    let (dark, reduce_transparency) = (platform::system_dark(cx), platform::reduce_transparency());
+    cx.set_reduce_motion(system::reduce_motion());
+    let observer = system::observe_appearance(cx);
+    let (dark, reduce_transparency) = (system::system_dark(cx), system::reduce_transparency());
     cx.set_global(Theme {
         dark,
         reduce_transparency,
@@ -64,16 +64,16 @@ pub fn init(cx: &mut App) {
 /// refreshing windows if they changed.
 #[cfg(target_os = "macos")]
 pub fn sync(cx: &mut App) {
-    update(platform::system_dark(cx), cx);
+    update(system::system_dark(cx), cx);
 }
 
 pub fn sync_window(window: &gpui::Window, cx: &mut App) {
-    update(platform::window_dark(window, cx), cx);
+    update(system::window_dark(window, cx), cx);
 }
 
 fn update(dark: bool, cx: &mut App) {
-    cx.set_reduce_motion(platform::reduce_motion());
-    let reduce_transparency = platform::reduce_transparency();
+    cx.set_reduce_motion(system::reduce_motion());
+    let reduce_transparency = system::reduce_transparency();
     let theme = get(cx);
     if theme.dark == dark && theme.reduce_transparency == reduce_transparency {
         return;
@@ -418,7 +418,7 @@ impl Palette {
 }
 
 /// A colour from `0xRRGGBBAA`.
-pub(crate) fn hex(value: u32) -> Hsla {
+pub fn hex(value: u32) -> Hsla {
     rgba(value).into()
 }
 

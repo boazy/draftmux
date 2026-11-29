@@ -93,6 +93,23 @@ pub struct Chip {
     pub icon: Option<Icon>,
 }
 
+impl Chip {
+    /// The chip with its padding and icon scaled by `zoom`.
+    pub fn zoomed(self, zoom: f32) -> Self {
+        Self {
+            pad_x: self.pad_x * zoom,
+            pad_top: self.pad_top * zoom,
+            pad_bottom: self.pad_bottom * zoom,
+            icon: self.icon.map(|icon| Icon {
+                size: icon.size * zoom,
+                gap: icon.gap * zoom,
+                ..icon
+            }),
+            ..self
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Icon {
     pub path: SharedString,

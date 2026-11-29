@@ -16,7 +16,7 @@ use draftmux_pi_profiles::{
 use gpui::{App, AppContext as _, Context, Entity, Global, SharedString, Task};
 use shell_env::ShellEnv;
 
-use crate::file_watch::{WatchedFile, every_poll};
+use draftmux_ui::file_watch::{WatchedFile, every_poll};
 
 /// A profile's models as far as they are known.
 #[derive(Debug, Clone)]

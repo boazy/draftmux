@@ -23,7 +23,7 @@ pub struct CachedBlock {
     height: Cell<Option<Pixels>>,
     /// Where the block's top was in the window when last laid out.
     top: Cell<Option<Pixels>>,
-    pub texts: crate::selectable::TextRegistry,
+    pub texts: draftmux_ui::selectable::TextRegistry,
     pub scrolls: Rc<RefCell<BTreeMap<u64, ScrollHandle>>>,
 }
 
@@ -117,7 +117,7 @@ impl BlockCache {
     }
 
     /// Reindexes cached paragraphs after block insertion or deletion.
-    pub fn texts(&self) -> BTreeMap<crate::selectable::Key, gpui::SharedString> {
+    pub fn texts(&self) -> BTreeMap<draftmux_ui::selectable::Key, gpui::SharedString> {
         let mut texts = BTreeMap::new();
         for (body, block) in self.blocks.iter().enumerate() {
             for (&(_, paragraph), text) in block.texts.borrow().iter() {

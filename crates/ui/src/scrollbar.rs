@@ -173,7 +173,7 @@ pub fn scrollbar(source: Source, state: &ScrollbarState) -> impl IntoElement {
                         .last_activity
                         .get()
                         .map(|time| now.duration_since(time));
-                    let alpha = opacity(elapsed, active, crate::platform::reduce_motion());
+                    let alpha = opacity(elapsed, active, crate::system::reduce_motion());
                     if !active && let Some(elapsed) = elapsed {
                         if elapsed < IDLE && !state.0.timer_pending.replace(true) {
                             let state = state.clone();
