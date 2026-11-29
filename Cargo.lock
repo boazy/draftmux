@@ -1485,6 +1485,7 @@ dependencies = [
  "claude-convert",
  "comrak",
  "draftmux-agent",
+ "draftmux-chat-ui",
  "draftmux-claude-rpc",
  "draftmux-core",
  "draftmux-markup-view",
@@ -1525,6 +1526,20 @@ version = "0.1.0"
 dependencies = [
  "futures",
  "markup",
+]
+
+[[package]]
+name = "draftmux-chat-ui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "draftmux-agent",
+ "draftmux-core",
+ "draftmux-pi-profiles",
+ "draftmux-ui",
+ "futures",
+ "gpui",
+ "shell-env",
 ]
 
 [[package]]

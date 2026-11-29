@@ -48,10 +48,10 @@ use crate::assets::{
     CHEVRON_ICON, CLAUDE_CODE_ICON, CLOSE_ICON, PI_ICON, QUOTE_ICON, SEND_ICON, STOP_ICON,
     TOOL_BASH_ICON, TOOL_EDIT_ICON, TOOL_OTHER_ICON, TOOL_READ_ICON, TOOL_WRITE_ICON,
 };
-use crate::chat_model::{self, ChatModel};
-use crate::edit_changes::{self, EditChange, EditHunk};
 use crate::markup_view::{self, MarkupStyle, SelectBody};
-use crate::profiles::ProfileCatalog;
+use draftmux_chat_ui::chat_model::{self, ChatModel};
+use draftmux_chat_ui::edit_changes::{self, EditChange, EditHunk};
+use draftmux_chat_ui::profiles::ProfileCatalog;
 use draftmux_ui::activity::{WAVE_PERIOD, WAVE_STAGGER, spinner, wave};
 use draftmux_ui::bounce::{Bounce, ListBounce};
 use draftmux_ui::scrollbar::{ScrollbarState, Source, scrollbar};

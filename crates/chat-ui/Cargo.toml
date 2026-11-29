@@ -1,0 +1,19 @@
+[package]
+name = "draftmux-chat-ui"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1.0.104"
+draftmux-agent = { path = "../agent" }
+draftmux-core = { path = "../core" }
+draftmux-pi-profiles = { path = "../pi-profiles" }
+draftmux-ui = { path = "../ui" }
+futures = "0.3"
+gpui.workspace = true
+shell-env = { path = "../shell-env" }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

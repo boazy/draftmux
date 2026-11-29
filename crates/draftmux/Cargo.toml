@@ -12,6 +12,7 @@ chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 claude-convert = { path = "../claude-convert" }
 clap = { version = "4.6.7", features = ["derive"] }
 draftmux-agent = { path = "../agent" }
+draftmux-chat-ui = { path = "../chat-ui" }
 draftmux-claude-rpc = { path = "../claude-rpc" }
 draftmux-core = { path = "../core" }
 draftmux-markup-view = { path = "../markup-view" }

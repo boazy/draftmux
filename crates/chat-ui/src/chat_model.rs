@@ -21,9 +21,9 @@ use gpui::{
     Transformation, Window, anchored, deferred, div, percentage, point, prelude::*, px, svg,
 };
 
-use crate::assets::CHEVRON_ICON;
 use crate::model_picker::{ModelPicker, PickerEvent};
 use crate::profiles::ModelList;
+use draftmux_ui::assets::CHEVRON_ICON;
 use draftmux_ui::menu::{MenuItem, menu_panel};
 use draftmux_ui::theme;
 

@@ -6,7 +6,6 @@ mod blank;
 mod capture;
 mod changes;
 mod chat;
-mod chat_model;
 mod chrome;
 #[cfg(target_os = "macos")]
 mod cli_setup;
@@ -14,14 +13,12 @@ mod copy;
 mod diagnostics;
 mod drafts;
 mod edit;
-mod edit_changes;
 mod focus;
 mod format;
 mod help_window;
 mod ipc;
 mod list;
 mod markup_view;
-mod model_picker;
 mod open;
 #[cfg(test)]
 mod performance;
@@ -29,7 +26,6 @@ mod performance;
 #[cfg_attr(not(target_os = "macos"), path = "platform_linux.rs")]
 mod platform;
 mod process;
-mod profiles;
 mod resources;
 mod restore;
 mod sample;
@@ -50,6 +46,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context as _, Result};
 use clap::{CommandFactory, Parser, Subcommand};
+use draftmux_chat_ui::{model_picker, profiles};
 use draftmux_storage::Store;
 use draftmux_ui::{menu, selectable, theme};
 
