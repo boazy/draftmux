@@ -41,7 +41,7 @@ use markup::Document;
 
 use crate::app_settings::AppSettings;
 use crate::assets::{CHEVRON_ICON, EDITOR_PANE_ICON, PREVIEW_ICON};
-use crate::chat::{Chat, ChatEvent};
+use crate::chat::{ChatEvent, DraftChat};
 use crate::copy::{self, Copy};
 use crate::drafts::{self, tilde};
 use crate::edit;
@@ -137,7 +137,7 @@ pub struct Chrome {
     /// Shows the selected draft; reused across drafts.
     editor: Entity<Editor>,
     formatter: Entity<Formatter>,
-    chat: Entity<Chat>,
+    chat: Entity<DraftChat>,
     selection: Entity<SelectionPopover>,
     /// The selected draft's text parsed for its target.
     preview: Entity<Preview>,
@@ -478,7 +478,7 @@ impl Chrome {
         }
         let editor = theme::editor(Palette::editor_style, cx);
         let formatter = cx.new(|cx| Formatter::new(editor.clone(), cx));
-        let chat = cx.new(|cx| Chat::new(editor.clone(), cx));
+        let chat = cx.new(|cx| DraftChat::new(editor.clone(), cx));
         let preview_scroll = ScrollHandle::new();
         let preview_selection = cx.new(|cx| {
             let mut selection = TextSelection::new(cx);
@@ -829,7 +829,7 @@ impl Chrome {
         if !self.session.discardable(id) {
             return;
         }
-        self.chat.update(cx, |chat, _| chat.forget(id));
+        self.chat.update(cx, |chat, cx| chat.forget(id, cx));
         if let Err(err) = self.session.discard(id) {
             eprintln!("draftmux: deleting the empty draft {id}: {err:#}");
         }
@@ -846,7 +846,7 @@ impl Chrome {
         }
         self.chat.update(cx, |chat, cx| {
             chat.set_draft(None, cx);
-            chat.forget(&id);
+            chat.forget(&id, cx);
         });
         if let Err(err) = self.session.discard(&id) {
             eprintln!("draftmux: deleting the empty draft {id}: {err:#}");

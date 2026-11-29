@@ -9,8 +9,10 @@ license.workspace = true
 anyhow = "1.0.104"
 draftmux-agent = { path = "../agent" }
 draftmux-core = { path = "../core" }
+draftmux-markup-view = { path = "../markup-view" }
 draftmux-pi-profiles = { path = "../pi-profiles" }
 draftmux-ui = { path = "../ui" }
+editor = { path = "../editor" }
 futures = "0.3"
 gpui.workspace = true
 shell-env = { path = "../shell-env" }
