@@ -361,26 +361,24 @@ fn interleaved_control_responses_and_model_for_the_next_process() {
 #[test]
 fn control_timeout_and_late_responses() {
     let script = format!(
-        "{INIT}\n{}### sleep 600\n{}\n{}\n{}\n{}{}\n### eof",
+        "{INIT}\n{}{}{}\n{}\n{}\n{}\n### eof",
         control_in("slow", json!({"subtype": "set_model", "model": "sonnet"})),
+        control_in("next", json!({"subtype": "set_model", "model": "opus"})),
         ack("slow", Value::Null),
         ack("never-sent", Value::Null),
         json!({"type": "after"}),
-        control_in("next", json!({"subtype": "set_model", "model": "opus"})),
         ack("next", Value::Null),
     );
-    let mut config = config();
-    config.request_timeout = Duration::from_millis(300);
-    let mut h = Harness::with(&[&script], config, |_| {});
-    let started = Instant::now();
+    let mut h = Harness::new(&[&script]);
+    h.agent().focus().unwrap();
+    assert_eq!(h.take(1), ["Ready(1)"]);
     assert_eq!(
         resolve(h.agent().set_model("sonnet".into())),
-        Err(Error::Timeout(Duration::from_millis(300)))
+        Err(Error::Timeout(config().request_timeout))
     );
-    assert!(started.elapsed() < Duration::from_millis(600));
-    // The late and unknown responses are dropped; the process goes on.
-    assert_eq!(h.take(2), ["Ready(1)", "Frame(after)"]);
+    // The late and unknown responses are dropped; only the next ack resolves it.
     assert_eq!(resolve(h.agent().set_model("opus".into())), Ok(()));
+    assert_eq!(h.take(1), ["Frame(after)"]);
     h.agent().stop();
     h.assert_finished(0);
 }
@@ -718,17 +716,14 @@ fn a_missing_idle_settles_after_the_request_timeout() {
         state("running"),
         result("completed", false),
     );
-    let mut config = config();
-    config.request_timeout = Duration::from_millis(300);
-    let mut h = Harness::with(&[&script], config, |_| {});
-    resolve(h.agent().prompt("hi".into())).unwrap();
-    assert_eq!(
-        h.take(3),
-        ["Ready(1)", "RunStarted", "Frame(result/success)"]
-    );
+    let mut h = Harness::new(&[&script]);
+    h.agent().focus().unwrap();
+    assert_eq!(h.take(1), ["Ready(1)"]);
     let started = Instant::now();
+    resolve(h.agent().prompt("hi".into())).unwrap();
+    assert_eq!(h.take(2), ["RunStarted", "Frame(result/success)"]);
     assert_eq!(h.take(1), ["Settled(aborted=false, error=None)"]);
-    assert!(started.elapsed() >= Duration::from_millis(200));
+    assert!(started.elapsed() >= config().request_timeout);
     h.agent().blur();
     h.assert_finished(0);
 }
@@ -783,21 +778,25 @@ fn interrupt_right_after_the_prompt() {
 
 #[test]
 fn a_late_idle_does_not_settle_the_next_run() {
-    let script = format!(
-        "{INIT}\n{}{}\n{}\n{}{}\n### sleep 200\n{}\n{}\n{}\n### eof",
+    let script = [
+        INIT.to_owned(),
         prompt_in("a"),
         state("running"),
         result("completed", false),
         prompt_in("b"),
         // The first run's idle, after the timeout settled it.
         state("idle"),
+        // Confirm the reader passed the late idle, then wait for the busy check.
+        json!({"type": "rate_limit_event"}).to_string(),
+        control_in("resume", json!({"subtype": "set_model", "model": "haiku"})),
+        ack("resume", Value::Null),
         state("running"),
         result("completed", false),
         state("idle"),
-    );
-    let mut config = config();
-    config.request_timeout = Duration::from_millis(300);
-    let mut h = Harness::with(&[&script], config, |_| {});
+        "### eof".to_owned(),
+    ]
+    .join("\n");
+    let mut h = Harness::new(&[&script]);
     resolve(h.agent().prompt("a".into())).unwrap();
     assert_eq!(
         h.until("Settled"),
@@ -809,9 +808,9 @@ fn a_late_idle_does_not_settle_the_next_run() {
         ]
     );
     resolve(h.agent().prompt("b".into())).unwrap();
-    assert_eq!(h.take(1), ["RunStarted"]);
-    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(h.take(2), ["RunStarted", "Frame(rate_limit_event)"]);
     assert_eq!(resolve(h.agent().prompt("c".into())), Err(Error::Busy));
+    resolve(h.agent().set_model("haiku".into())).unwrap();
     assert_eq!(
         h.take(2),
         [
