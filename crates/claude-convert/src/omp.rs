@@ -123,9 +123,23 @@ fn turns<'a>(branch: &[&'a Value], cwd: &Path) -> Vec<Turn<'a>> {
                     });
                 }
             }
+            // A `/skill:<name> <args>` the user ran: the request as typed,
+            // not the skill body omp expanded it into.
+            Some("custom_message")
+                if entry["customType"] == "skill-prompt" && entry["attribution"] == "user" =>
+            {
+                let details = &entry["details"];
+                if let Some(name) = text(&details["name"]) {
+                    let text = match text(&details["args"]) {
+                        Some(args) => format!("/skill:{name} {}", args.trim()),
+                        None => format!("/skill:{name}"),
+                    };
+                    turns.push(Turn::User { text, at });
+                }
+            }
             // Model and setting changes, and what omp and its extensions
-            // record or inject (`custom`, `custom_message`), aren't the
-            // user's conversation.
+            // otherwise record or inject (`custom`, `custom_message`), aren't
+            // the user's conversation.
             _ => {}
         }
     }

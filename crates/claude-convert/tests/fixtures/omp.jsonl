@@ -10,8 +10,9 @@
 {"type":"compaction","id":"c1","parentId":"r2","timestamp":"2026-12-01T10:00:07.000Z","summary":"SUMMARY: the codename is BLUEBIRD.","firstKeptEntryId":"u2","tokensBefore":1000}
 {"type":"message","id":"d1","parentId":"c1","timestamp":"2026-12-01T10:00:08.000Z","message":{"role":"developer","content":[{"type":"text","text":"DEVNOTICE"}]}}
 {"type":"message","id":"s1","parentId":"d1","timestamp":"2026-12-01T10:00:09.000Z","message":{"role":"user","content":[{"type":"text","text":"SYNTHETIC continue"}],"attribution":"agent","synthetic":true}}
-{"type":"custom_message","id":"cm","parentId":"s1","timestamp":"2026-12-01T10:00:10.000Z","customType":"skill-prompt","content":"INJECTED","display":true}
-{"type":"custom","id":"cu","parentId":"cm","timestamp":"2026-12-01T10:00:10.500Z","customType":"tool_execution_start","data":{"text":"CUSTOMDATA"}}
+{"type":"custom_message","id":"cm","parentId":"s1","timestamp":"2026-12-01T10:00:10.000Z","customType":"skill-prompt","content":"INJECTED skill body","display":true,"attribution":"user","details":{"name":"xteams","path":"/skills/xteams/SKILL.md","args":"Post the PTAL\n","lineCount":3}}
+{"type":"custom_message","id":"ad","parentId":"cm","timestamp":"2026-12-01T10:00:10.200Z","customType":"advisor","content":"ADVISOR note","display":true,"attribution":"agent"}
+{"type":"custom","id":"cu","parentId":"ad","timestamp":"2026-12-01T10:00:10.500Z","customType":"tool_execution_start","data":{"text":"CUSTOMDATA"}}
 {"type":"message","id":"b1","parentId":"cu","timestamp":"2026-12-01T10:00:11.000Z","message":{"role":"bashExecution","command":"ls -la","output":"README.md\n","exitCode":0,"cancelled":false,"truncated":false}}
 {"type":"message","id":"b2","parentId":"b1","timestamp":"2026-12-01T10:00:12.000Z","message":{"role":"bashExecution","command":"EXCLUDED","output":"","exitCode":0,"excludeFromContext":true}}
 {"type":"message","id":"f1","parentId":"b2","timestamp":"2026-12-01T10:00:13.000Z","message":{"role":"fileMention","files":[{"path":"/repo/src/lib.rs","content":"FILECONTENT"}]}}

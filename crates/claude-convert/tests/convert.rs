@@ -235,6 +235,8 @@ fn converts_the_omp_branch_after_its_latest_compaction() {
                 "Looking.\n\n[ran: cargo test … → test result: ok]\n\n\
                  [edited src/lib.rs → error: stale tag]"
             ),
+            // The user's skill request, not the body omp expanded it into.
+            ("user", "/skill:xteams Post the PTAL"),
             ("user", "[I ran: ls -la → README.md]"),
             ("user", "[I attached src/lib.rs]"),
             (
@@ -247,14 +249,15 @@ fn converts_the_omp_branch_after_its_latest_compaction() {
         ]
     );
     // Entries before the first kept one, the abandoned branch, omp's own
-    // notices and injected messages, excluded commands, file contents and
-    // thinking are all gone.
+    // notices and injected messages, expanded skill bodies, excluded
+    // commands, file contents and thinking are all gone.
     for dropped in [
         "OLD-",
         "ABANDONED",
         "DEVNOTICE",
         "SYNTHETIC",
         "INJECTED",
+        "ADVISOR",
         "CUSTOMDATA",
         "EXCLUDED",
         "FILECONTENT",
