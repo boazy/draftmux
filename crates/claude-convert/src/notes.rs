@@ -1,4 +1,5 @@
-//! Compact text notes standing in for Claude tool calls and their results.
+//! Compact text notes standing in for Claude Code and omp tool calls and
+//! their results.
 
 use std::path::Path;
 
@@ -27,18 +28,67 @@ pub(crate) fn call(block: &Value, cwd: &Path) -> String {
         "WebSearch" => field("query").map(|q| format!("searched: {q}")),
         _ => None,
     };
-    let described = described.unwrap_or_else(|| match input {
-        Value::Object(map) if map.is_empty() => format!("used {name}"),
-        Value::Null => format!("used {name}"),
-        _ => format!("{name}: {input}"),
-    });
+    let described = described.unwrap_or_else(|| fallback(name, input));
     truncate(&collapse(&described), CALL_CHARS)
 }
 
-/// A short excerpt of a `tool_result` block, prefixed `error:` for failed
-/// calls. `None` when the result has no text.
-pub(crate) fn result(block: &Value) -> Option<String> {
-    let text = match &block["content"] {
+/// `[ran: git status]`-style description of an omp `toolCall` block, without
+/// the brackets. Calls the note doesn't describe fall back to the intent omp
+/// asks the model to give with each call, then to the raw arguments.
+pub(crate) fn omp_call(block: &Value, cwd: &Path) -> String {
+    let name = block["name"].as_str().unwrap_or("tool");
+    let args = &block["arguments"];
+    let field = |key: &str| args[key].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let path = |key: &str| field(key).map(|p| relative(p, cwd));
+    let described = match name {
+        "bash" => field("command").map(|c| format!("ran: {}", first_line(c))),
+        "read" => path("path").map(|p| format!("read {p}")),
+        "write" => path("path").map(|p| format!("wrote {p}")),
+        "edit" => field("input")
+            .map(|input| edited_files(input, cwd))
+            .filter(|files| !files.is_empty())
+            .map(|files| format!("edited {}", files.join(", "))),
+        "grep" => field("pattern").map(|p| format!("grep {p}")),
+        "glob" => field("path").map(|p| format!("glob {p}")),
+        "web_search" => field("query").map(|q| format!("searched: {q}")),
+        _ => None,
+    };
+    let described = described
+        .or_else(|| field("i").map(|intent| format!("{name}: {intent}")))
+        .unwrap_or_else(|| fallback(name, args));
+    truncate(&collapse(&described), CALL_CHARS)
+}
+
+/// The files an omp `edit` call names in its `[PATH#TAG]` section headers.
+fn edited_files(input: &str, cwd: &Path) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for line in input.lines() {
+        let file = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+            .and_then(|header| header.rsplit_once('#'))
+            .map(|(file, _tag)| relative(file, cwd));
+        if let Some(file) = file
+            && !files.contains(&file)
+        {
+            files.push(file);
+        }
+    }
+    files
+}
+
+fn fallback(name: &str, input: &Value) -> String {
+    match input {
+        Value::Object(map) if map.is_empty() => format!("used {name}"),
+        Value::Null => format!("used {name}"),
+        _ => format!("{name}: {input}"),
+    }
+}
+
+/// A short excerpt of a tool result's `content`, prefixed `error:` for
+/// failed calls. `None` when the result has no text.
+pub(crate) fn result(content: &Value, error: bool) -> Option<String> {
+    let text = match content {
         Value::String(s) => s.clone(),
         Value::Array(parts) => parts
             .iter()
@@ -52,7 +102,6 @@ pub(crate) fn result(block: &Value) -> Option<String> {
         _ => String::new(),
     };
     let text = collapse(&text);
-    let error = block["is_error"].as_bool().unwrap_or(false);
     match (text.is_empty(), error) {
         (true, false) => None,
         (true, true) => Some("error".to_owned()),
@@ -61,8 +110,16 @@ pub(crate) fn result(block: &Value) -> Option<String> {
     }
 }
 
+/// `ran: git status`, for a shell command.
+pub(crate) fn ran(command: &str) -> String {
+    truncate(
+        &collapse(&format!("ran: {}", first_line(command))),
+        CALL_CHARS,
+    )
+}
+
 /// Paths under the session's cwd are shown relative to it.
-fn relative(path: &str, cwd: &Path) -> String {
+pub(crate) fn relative(path: &str, cwd: &Path) -> String {
     match Path::new(path).strip_prefix(cwd) {
         Ok(rest) if !rest.as_os_str().is_empty() => rest.display().to_string(),
         _ => path.to_owned(),

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use claude_convert::{Model, ModelSelection, Session, convert, empty};
+use claude_convert::{Model, ModelSelection, Session, convert, convert_omp, empty};
 use serde_json::Value;
 
 const COMPACTED: &[u8] = include_bytes!("fixtures/compacted.jsonl");
@@ -213,4 +213,64 @@ fn writes_under_a_pi_style_name_without_overwriting() {
     assert!(!name.contains(':') && !name[..name.len() - 6].contains('.'));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), session.jsonl);
     assert!(session.write_into(dir.path()).is_err());
+}
+
+const OMP: &[u8] = include_bytes!("fixtures/omp.jsonl");
+
+#[test]
+fn converts_the_omp_branch_after_its_latest_compaction() {
+    let session = convert_omp(OMP, Path::new("/repo"), &sonnet()).unwrap();
+    let entries = entries(&session);
+    assert_eq!(
+        messages(&entries),
+        [
+            (
+                "user",
+                "The conversation history before this point was compacted into the following \
+                 summary:\n\n<summary>\nSUMMARY: the codename is BLUEBIRD.\n</summary>"
+            ),
+            ("user", "Kept question"),
+            (
+                "assistant",
+                "Looking.\n\n[ran: cargo test … → test result: ok]\n\n\
+                 [edited src/lib.rs → error: stale tag]"
+            ),
+            ("user", "[I ran: ls -la → README.md]"),
+            ("user", "[I attached src/lib.rs]"),
+            (
+                "user",
+                "The following is a summary of a branch that this conversation came back \
+                 from:\n\n<summary>\nTried another approach.\n</summary>"
+            ),
+            ("user", "Which files?\n\n[image]"),
+            ("assistant", "[todo: Planning work → ok]\n\nDone."),
+        ]
+    );
+    // Entries before the first kept one, the abandoned branch, omp's own
+    // notices and injected messages, excluded commands, file contents and
+    // thinking are all gone.
+    for dropped in [
+        "OLD-",
+        "ABANDONED",
+        "DEVNOTICE",
+        "SYNTHETIC",
+        "INJECTED",
+        "CUSTOMDATA",
+        "EXCLUDED",
+        "FILECONTENT",
+        "THINKING",
+    ] {
+        assert!(!session.jsonl.contains(dropped), "{dropped} kept");
+    }
+
+    let assistants: Vec<&Value> = entries
+        .iter()
+        .filter(|e| e["message"]["role"] == "assistant")
+        .map(|e| &e["message"])
+        .collect();
+    assert_eq!(assistants[0]["provider"], "omp");
+    assert_eq!(assistants[0]["model"], "omp");
+    assert_eq!(assistants[1]["model"], "claude-x");
+    assert_eq!(entries[0]["cwd"], "/repo");
+    assert_eq!(entries[entries.len() - 2]["modelId"], "claude-sonnet-5-5");
 }

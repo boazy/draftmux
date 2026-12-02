@@ -45,7 +45,7 @@ Run the locator, then:
 
 ```sh
 set -- "$f"
-[ -n "${PI_CODING_AGENT_DIR:-}" ] && set -- "$@" --pi-agent-dir "$PI_CODING_AGENT_DIR"
+[ -n "${PI_CODING_AGENT_DIR:-}" ] && [ -z "${OMPCODE:-}" ] && set -- "$@" --pi-agent-dir "$PI_CODING_AGENT_DIR"
 draftmux open "$@" --target github --note 'PR description for the retry change'
 ```
 
@@ -96,7 +96,7 @@ combines with `--target`, `--note` and `--draft-file`:
 
 ```sh
 set -- "$f"
-[ -n "${PI_CODING_AGENT_DIR:-}" ] && set -- "$@" --pi-agent-dir "$PI_CODING_AGENT_DIR"
+[ -n "${PI_CODING_AGENT_DIR:-}" ] && [ -z "${OMPCODE:-}" ] && set -- "$@" --pi-agent-dir "$PI_CODING_AGENT_DIR"
 draftmux open "$@" --target github --note 'PR description for the retry change' --summary <<'DRAFTMUX_SUMMARY'
 Summary in Markdown.
 DRAFTMUX_SUMMARY

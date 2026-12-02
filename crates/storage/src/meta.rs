@@ -483,6 +483,8 @@ pub struct Source {
 #[serde(rename_all = "lowercase")]
 pub enum SourceKind {
     Pi,
+    /// omp (oh-my-pi), a fork of pi whose sessions are converted for pi.
+    Omp,
     Claude,
 }
 

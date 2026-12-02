@@ -7,8 +7,8 @@ the issue or the Slack update. But refining that message inside an agent
 harness sucks.
 
 Draftmux is an editor built for iterating on a message with an agent. Hand the
-message off from Claude Code or pi, and it opens next to a live preview of how
-it will look on GitHub, in Slack or wherever it's going. Edit it by hand,
+message off from Claude Code, pi or omp, and it opens next to a live preview of
+how it will look on GitHub, in Slack or wherever it's going. Edit it by hand,
 rewrite a selection with one click, or ask an agent forked from your session
 for changes in chat. When it's ready, tell your original agent it's done,
 and it uses the text exactly as you left it.
@@ -98,21 +98,22 @@ profile.
 ### Agents
 
 Drafts are written by [pi](https://github.com/earendil-works/pi) or Claude Code
-2.1.293 or later.
+2.1.293 or later. Drafts handed off from
+[omp](https://github.com/can1357/oh-my-pi) are written by pi.
 
 Editing, previews, copying and Markdown formatting of GitHub and rich-text
 drafts work without either.
 
 ## Quick start
 
-1. Install the agent skill for Claude Code and pi:
+1. Install the agent skill for Claude Code, pi and omp:
 
    ```sh
    draftmux skill install
    ```
 
 2. In an agent session, hand the message off: `/draftmux PR description` in
-   Claude Code, or `/skill:draftmux PR description` in pi.
+   Claude Code, or `/skill:draftmux PR description` in pi or omp.
 
 3. Polish the draft in Draftmux.
 
@@ -122,7 +123,8 @@ drafts work without either.
 ## Choosing the agent
 
 A draft runs on the agent of the session it came from: pi sessions continue on
-pi and Claude Code sessions on Claude Code. To draft Claude Code sessions on pi
+pi and Claude Code sessions on Claude Code. omp sessions continue on pi,
+converted like Claude Code transcripts. To draft Claude Code sessions on pi
 instead, converted from the transcript, set Backend to pi in Settings, globally
 or for one directory. For a single draft, ask the skill
 (`/draftmux PR description, on pi`) or pass `--backend pi` or
@@ -132,7 +134,8 @@ created with.
 ## How it works with pi
 
 - Each draft gets its own pi session, forked from your pi session or converted
-  from a Claude Code transcript. Your original session is untouched.
+  from a Claude Code transcript or omp session. Your original session is
+  untouched.
 - Draftmux drives pi through its RPC mode (`pi --mode rpc`), one process per
   draft, with your own config (`~/.pi/agent` or another profile), so your
   logins, models and skills apply.

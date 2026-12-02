@@ -16,14 +16,16 @@ pub struct SessionInfo {
 }
 
 /// pi files start with a `{"type":"session","version":…}` header holding the
-/// cwd. Claude Code lines carry `uuid` and `sessionId`, often after
-/// bookkeeping lines that don't; the latest `cwd` wins. Unparseable lines are
-/// skipped, since the source session may be mid-write.
+/// cwd; omp files put a `{"type":"title",…}` line ahead of the same header.
+/// Claude Code lines carry `uuid` and `sessionId`, often after bookkeeping
+/// lines that don't; the latest `cwd` wins. Unparseable lines are skipped,
+/// since the source session may be mid-write.
 pub fn inspect(path: &Path) -> Result<SessionInfo> {
     let file = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
     let mut claude = false;
     let mut cwd = None;
     let mut first = true;
+    let mut omp_title = false;
     // Byte lines, so a final line cut off mid-character is skipped like any
     // other unparseable line.
     for line in BufReader::new(file).split(b'\n') {
@@ -35,8 +37,18 @@ pub fn inspect(path: &Path) -> Result<SessionInfo> {
             first = false;
             continue;
         };
-        if std::mem::take(&mut first) && value["type"] == "session" {
-            return pi_header(&value, path);
+        let was_first = std::mem::take(&mut first);
+        if value["type"] == "session" && (was_first || std::mem::take(&mut omp_title)) {
+            let kind = if was_first {
+                SourceKind::Pi
+            } else {
+                SourceKind::Omp
+            };
+            return pi_header(&value, kind, path);
+        }
+        omp_title = was_first && value["type"] == "title";
+        if omp_title {
+            continue;
         }
         claude |= value.get("uuid").is_some() && value.get("sessionId").is_some();
         if let Some(dir) = value["cwd"].as_str() {
@@ -45,7 +57,7 @@ pub fn inspect(path: &Path) -> Result<SessionInfo> {
     }
     if !claude {
         bail!(
-            "{} is neither a pi session nor a Claude Code transcript",
+            "{} is neither a pi or omp session nor a Claude Code transcript",
             path.display()
         );
     }
@@ -56,11 +68,11 @@ pub fn inspect(path: &Path) -> Result<SessionInfo> {
     })
 }
 
-/// pi's `--fork` copies entries unmigrated while stamping v3, so older
-/// sessions are refused.
-fn pi_header(header: &Value, path: &Path) -> Result<SessionInfo> {
+/// pi's `--fork` copies entries unmigrated while stamping v3, so older pi
+/// sessions are refused. omp sessions are converted, not forked.
+fn pi_header(header: &Value, kind: SourceKind, path: &Path) -> Result<SessionInfo> {
     let version = header["version"].as_u64().unwrap_or(1);
-    if version < 3 {
+    if kind == SourceKind::Pi && version < 3 {
         bail!(
             "{} is a version {version} pi session; Draftmux needs version 3 or later \
              (open it once in a current pi to migrate it)",
@@ -71,7 +83,7 @@ fn pi_header(header: &Value, path: &Path) -> Result<SessionInfo> {
         .as_str()
         .with_context(|| format!("{} has no cwd in its session header", path.display()))?;
     Ok(SessionInfo {
-        kind: SourceKind::Pi,
+        kind,
         cwd: cwd.into(),
     })
 }
@@ -79,7 +91,8 @@ fn pi_header(header: &Value, path: &Path) -> Result<SessionInfo> {
 /// Profile pinning: the `--pi-agent-dir` flag, else the profile a pi session
 /// file lives in (`<profile>/sessions/<cwd slug>/<file>`), else the profile
 /// the directory settings give (`settings`) if it is a folder, else the
-/// default profile.
+/// default profile. omp's own agent dir isn't a pi profile, so an omp
+/// session never pins its location.
 /// `source` is absolute; paths are made absolute without resolving symlinks,
 /// like the recorded source path.
 pub fn resolve_profile(
@@ -170,6 +183,39 @@ mod tests {
     }
 
     #[test]
+    fn detects_omp_header_after_its_title() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(
+            dir.path(),
+            "o.jsonl",
+            concat!(
+                r#"{"type":"title","v":1,"title":"Retry change"}"#,
+                "\n",
+                r#"{"type":"session","version":3,"id":"x","timestamp":"t","cwd":"/repo"}"#,
+                "\n",
+            ),
+        );
+        let info = inspect(&path).unwrap();
+        assert_eq!(info.kind, SourceKind::Omp);
+        assert_eq!(info.cwd, Path::new("/repo"));
+
+        // Only a header right after the title is omp's.
+        let late = write(
+            dir.path(),
+            "late.jsonl",
+            concat!(
+                r#"{"type":"title","title":"t"}"#,
+                "\n",
+                r#"{"type":"other"}"#,
+                "\n",
+                r#"{"type":"session","version":3,"cwd":"/repo"}"#,
+                "\n",
+            ),
+        );
+        assert!(inspect(&late).is_err());
+    }
+
+    #[test]
     fn detects_claude_after_bookkeeping_with_latest_cwd() {
         let dir = tempfile::tempdir().unwrap();
         let path = write(
@@ -245,7 +291,12 @@ mod tests {
 
         let custom = Path::new("/tmp/elsewhere/s.jsonl");
         let claude = Path::new("/home/me/.claude/projects/sessions/s.jsonl");
-        for (source, kind) in [(custom, SourceKind::Pi), (claude, SourceKind::Claude)] {
+        let omp = Path::new("/home/me/.omp/agent/sessions/--repo--/s.jsonl");
+        for (source, kind) in [
+            (custom, SourceKind::Pi),
+            (claude, SourceKind::Claude),
+            (omp, SourceKind::Omp),
+        ] {
             assert_eq!(
                 resolve_profile(None, source, kind, settings, home).unwrap(),
                 settings_profile

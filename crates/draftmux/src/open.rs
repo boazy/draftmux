@@ -206,9 +206,14 @@ fn create(
         Some(backend) => backend == BackendArg::Claude,
         None => resolved.backend.value == DraftBackend::SameAsSource,
     } && info.kind == SourceKind::Claude;
-    if args.backend == Some(BackendArg::Claude) && info.kind == SourceKind::Pi {
+    if args.backend == Some(BackendArg::Claude) && info.kind != SourceKind::Claude {
+        let agent = if info.kind == SourceKind::Omp {
+            "an omp"
+        } else {
+            "a pi"
+        };
         bail!(
-            "{} is a pi session, and Claude Code can only continue its own sessions; \
+            "{} is {agent} session, and Claude Code can only continue its own sessions; \
              leave out --backend claude to continue it on pi",
             path.display()
         );
@@ -292,7 +297,8 @@ fn create(
         &home,
     )?;
     let model = resolved.model_override();
-    // A Claude Code transcript is converted to continue on pi.
+    // A Claude Code transcript or an omp session is converted to continue on
+    // pi.
     let new = |path, cwd, pi_agent_dir: &Path| NewDraft {
         target,
         title: String::new(),
@@ -360,10 +366,10 @@ fn create(
                 }))
             })
         }
-        // Converted before the draft exists, so a transcript that can't be
+        // Converted before the draft exists, so a session that can't be
         // converted creates nothing.
-        SourceKind::Claude => {
-            let session = convert_claude(&path, &info.cwd, &pi_agent_dir, model)?;
+        SourceKind::Claude | SourceKind::Omp => {
+            let session = convert(info.kind, &path, &info.cwd, &pi_agent_dir, model)?;
             store.create_with_session(new(path, info.cwd, &pi_agent_dir), |draft| {
                 let file = session.write_into(&draft.session_dir())?;
                 Ok(Backend::Pi(PiSession {
@@ -466,11 +472,13 @@ fn claude_config_dir(source: &Path, home: &Path, caller: Option<OsString>) -> Op
     (dir != home.join(".claude")).then_some(dir)
 }
 
-/// The session continues on `model`, else the profile's default model. A
-/// `settings.json` that doesn't parse is reported and skipped, as pi does,
-/// leaving the model to pi.
-fn convert_claude(
-    transcript: &Path,
+/// Converts `source`, a Claude Code transcript or an omp session (`kind`),
+/// into a pi session continuing on `model`, else the profile's default
+/// model. A `settings.json` that doesn't parse is reported and skipped, as
+/// pi does, leaving the model to pi.
+fn convert(
+    kind: SourceKind,
+    source: &Path,
     cwd: &Path,
     pi_agent_dir: &Path,
     model: Option<ModelOverride>,
@@ -482,10 +490,14 @@ fn convert_claude(
             ModelSelection::default()
         }),
     };
-    let file = std::fs::File::open(transcript)
-        .with_context(|| format!("opening {}", transcript.display()))?;
-    claude_convert::convert(std::io::BufReader::new(file), cwd, &model)
-        .with_context(|| format!("converting {}", transcript.display()))
+    let file =
+        std::fs::File::open(source).with_context(|| format!("opening {}", source.display()))?;
+    let reader = std::io::BufReader::new(file);
+    match kind {
+        SourceKind::Omp => claude_convert::convert_omp(reader, cwd, &model),
+        _ => claude_convert::convert(reader, cwd, &model),
+    }
+    .with_context(|| format!("converting {}", source.display()))
 }
 
 /// `model` as the model a new pi session continues on.
@@ -835,6 +847,61 @@ cat > /dev/null
         assert_eq!(tail[0]["provider"], "openai");
         assert_eq!(tail[0]["modelId"], "gpt-6");
         assert_eq!(tail[1]["thinkingLevel"], "low");
+    }
+
+    #[test]
+    fn omp_source_is_converted_to_pi_and_refuses_claude() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cwd = tmp.path().join("project");
+        fs::create_dir_all(&cwd).unwrap();
+        let profile = tmp.path().join("agent");
+        fs::create_dir_all(&profile).unwrap();
+        let session = tmp.path().join(".omp/agent/sessions/--project--/s.jsonl");
+        fs::create_dir_all(session.parent().unwrap()).unwrap();
+        let lines = [
+            json!({ "type": "title", "v": 1, "title": "Retry change" }),
+            json!({ "type": "session", "version": 3, "id": "s", "timestamp": "t", "cwd": cwd }),
+            json!({
+                "type": "message", "id": "u1", "parentId": null,
+                "timestamp": "2026-12-01T10:00:00.000Z",
+                "message": { "role": "user", "content": "What port?" },
+            }),
+            json!({
+                "type": "message", "id": "a1", "parentId": "u1",
+                "timestamp": "2026-12-01T10:00:01.000Z",
+                "message": { "role": "assistant", "content": [{ "type": "text", "text": "8080." }] },
+            }),
+        ];
+        let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+        fs::write(&session, text).unwrap();
+        let store = Store::new(tmp.path().join("drafts"));
+
+        let args = parse(&[session.to_str().unwrap(), "--backend", "claude"]);
+        let err = create(&args, &store, &no_pi, &claude_ok, &Settings::default()).unwrap_err();
+        assert!(err.to_string().contains("is an omp session"), "{err}");
+
+        // The default backend, same as the source, continues it on pi.
+        let args = parse(&[
+            session.to_str().unwrap(),
+            "--pi-agent-dir",
+            profile.to_str().unwrap(),
+        ]);
+        let draft = create(&args, &store, &no_pi, &claude_ok, &Settings::default()).unwrap();
+        let meta = store.load(&draft.id).unwrap().meta;
+        assert_eq!(meta.source.as_ref().unwrap().kind, SourceKind::Omp);
+        assert_eq!(meta.cwd, cwd);
+        let file = meta.pi().unwrap().session_file.clone().unwrap();
+        let texts: Vec<_> = session_entries(&file)
+            .iter()
+            .filter(|e| e["type"] == "message")
+            .map(|e| {
+                e["message"]["content"][0]["text"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(texts, ["What port?", "8080."]);
     }
 
     #[test]

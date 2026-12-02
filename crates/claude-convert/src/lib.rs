@@ -1,14 +1,16 @@
-//! Converts a Claude Code transcript into a pi session file (format version
-//! 3), so a draft handed off from Claude Code continues with its context.
+//! Converts a Claude Code transcript or an omp session into a pi session file
+//! (format version 3), so a draft handed off from either continues with its
+//! context.
 //!
-//! The result is text only: user messages, one assistant message per Claude
-//! API response with thinking dropped, and tool calls and results as short
+//! The result is text only: user messages, one assistant message per API
+//! response with thinking dropped, and tool calls and results as short
 //! bracketed notes in the assistant text rather than pi tool calls. Assistant
 //! messages name a placeholder provider that pi can't resolve; the session
 //! ends with a `model_change` and `thinking_level_change` for the model to
 //! continue on, so pi uses that model instead.
 
 mod notes;
+mod omp;
 
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -22,11 +24,24 @@ use draftmux_claude_rpc::transcript::{self, Line};
 
 pub use draftmux_pi_profiles::ModelRef as Model;
 
+pub use omp::convert as convert_omp;
+
 /// pi's `KnownApi` value for Anthropic's Messages API, the API Claude Code
-/// talks to.
+/// talks to. Converted messages are plain text, which any API accepts.
 const API: &str = "anthropic-messages";
-/// Not a pi provider, so pi never restores the converted messages' model.
-const PROVIDER: &str = "claude-code";
+
+/// What converted assistant messages name as their provider, and as their
+/// model when the source doesn't record one. The provider isn't a pi
+/// provider, so pi never restores the converted messages' model.
+struct Origin {
+    provider: &'static str,
+    model: &'static str,
+}
+
+const CLAUDE: Origin = Origin {
+    provider: "claude-code",
+    model: "claude",
+};
 
 /// The model and thinking level a converted session continues on. Either
 /// part may be unknown; pi then uses its own default for it.
@@ -79,18 +94,27 @@ pub fn convert(reader: impl BufRead, cwd: &Path, model: &ModelSelection) -> Resu
     let lines = transcript::parse(reader).context("reading the transcript")?;
     let conversation = transcript::conversation(&lines).map_err(anyhow::Error::msg)?;
     let messages = messages(&conversation, cwd);
-    Ok(emit(&messages, cwd, model))
+    Ok(emit(&messages, &CLAUDE, cwd, model))
 }
 
 /// A session with no conversation, continuing on `model`, for a draft that
-/// wasn't handed off from Claude Code.
+/// starts from a summary rather than a session's history.
 pub fn empty(cwd: &Path, model: &ModelSelection) -> Session {
-    emit(&[], cwd, model)
+    emit(&[], &CLAUDE, cwd, model)
 }
 
+/// A converted message. `at` is the source's RFC 3339 timestamp, `model` the
+/// model that wrote an assistant message.
 enum Turn<'a> {
-    User { text: String, line: &'a Line },
-    Assistant { parts: Vec<Part>, line: &'a Line },
+    User {
+        text: String,
+        at: Option<&'a str>,
+    },
+    Assistant {
+        parts: Vec<Part>,
+        at: Option<&'a str>,
+        model: Option<&'a str>,
+    },
 }
 
 enum Part {
@@ -120,7 +144,8 @@ fn messages<'a>(conversation: &[&'a Line], cwd: &Path) -> Vec<Turn<'a>> {
                 None => {
                     turns.push(Turn::Assistant {
                         parts: Vec::new(),
-                        line,
+                        at: line.timestamp.as_deref(),
+                        model: message.model.as_deref(),
                     });
                     if let Some(id) = line.message_id() {
                         by_message_id.insert(id, turns.len() - 1);
@@ -165,7 +190,10 @@ fn messages<'a>(conversation: &[&'a Line], cwd: &Path) -> Vec<Turn<'a>> {
                                     && let Turn::Assistant { parts, .. } = &mut turns[turn]
                                     && let Part::Tool { result, .. } = &mut parts[part]
                                 {
-                                    *result = notes::result(block);
+                                    *result = notes::result(
+                                        &block["content"],
+                                        block["is_error"].as_bool().unwrap_or(false),
+                                    );
                                 }
                             }
                             _ => {}
@@ -176,14 +204,17 @@ fn messages<'a>(conversation: &[&'a Line], cwd: &Path) -> Vec<Turn<'a>> {
             }
             let text = texts.join("\n\n");
             if !text.trim().is_empty() {
-                turns.push(Turn::User { text, line });
+                turns.push(Turn::User {
+                    text,
+                    at: line.timestamp.as_deref(),
+                });
             }
         }
     }
     turns
 }
 
-fn emit(turns: &[Turn], cwd: &Path, model: &ModelSelection) -> Session {
+fn emit(turns: &[Turn], origin: &Origin, cwd: &Path, model: &ModelSelection) -> Session {
     let session_id = uuid::Uuid::now_v7().to_string();
     let now = Utc::now();
     let mut entries = vec![json!({
@@ -204,31 +235,26 @@ fn emit(turns: &[Turn], cwd: &Path, model: &ModelSelection) -> Session {
     };
 
     for turn in turns {
-        let (line, message) = match turn {
-            Turn::User { text, line } => (
-                line,
+        let (at, message) = match turn {
+            Turn::User { text, at } => (
+                at,
                 json!({
                     "role": "user",
                     "content": [{ "type": "text", "text": text }],
                 }),
             ),
-            Turn::Assistant { parts, line } => {
+            Turn::Assistant { parts, at, model } => {
                 if parts.is_empty() {
                     continue;
                 }
-                let model = line
-                    .message
-                    .as_ref()
-                    .and_then(|m| m.model.as_deref())
-                    .unwrap_or("claude");
                 (
-                    line,
+                    at,
                     json!({
                         "role": "assistant",
                         "content": [{ "type": "text", "text": assistant_text(parts) }],
                         "api": API,
-                        "provider": PROVIDER,
-                        "model": model,
+                        "provider": origin.provider,
+                        "model": model.unwrap_or(origin.model),
                         "usage": {
                             "input": 0,
                             "output": 0,
@@ -248,9 +274,7 @@ fn emit(turns: &[Turn], cwd: &Path, model: &ModelSelection) -> Session {
                 )
             }
         };
-        let at = line
-            .timestamp
-            .as_deref()
+        let at = at
             .and_then(|t| DateTime::parse_from_rfc3339(t).ok())
             .map_or(now, |t| t.with_timezone(&Utc));
         let mut message = message;

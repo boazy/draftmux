@@ -1,0 +1,24 @@
+{"type":"title","v":1,"title":"Retry change","source":"auto"}
+{"type":"session","version":3,"id":"s","timestamp":"2026-12-01T10:00:00.000Z","cwd":"/repo"}
+{"type":"model_change","id":"m1","parentId":null,"timestamp":"2026-12-01T10:00:00.000Z","model":"anthropic/claude-x"}
+{"type":"message","id":"u1","parentId":"m1","timestamp":"2026-12-01T10:00:01.000Z","message":{"role":"user","content":[{"type":"text","text":"OLD-question"}],"attribution":"user"}}
+{"type":"message","id":"a1","parentId":"u1","timestamp":"2026-12-01T10:00:02.000Z","message":{"role":"assistant","content":[{"type":"text","text":"OLD-answer"}],"model":"claude-x"}}
+{"type":"message","id":"u2","parentId":"a1","timestamp":"2026-12-01T10:00:03.000Z","message":{"role":"user","content":"Kept question","attribution":"user"}}
+{"type":"message","id":"a2","parentId":"u2","timestamp":"2026-12-01T10:00:04.000Z","message":{"role":"assistant","content":[{"type":"thinking","thinking":"THINKING"},{"type":"text","text":"Looking."},{"type":"toolCall","id":"tc1","name":"bash","arguments":{"command":"cargo test\n--all","i":"Running tests"}},{"type":"toolCall","id":"tc2","name":"edit","arguments":{"input":"[/repo/src/lib.rs#AB12]\nPUT 1.=1:\n+x\n[/repo/src/lib.rs#AB12]\nPUT 2.=2:\n+y\n"}}]}}
+{"type":"message","id":"r1","parentId":"a2","timestamp":"2026-12-01T10:00:05.000Z","message":{"role":"toolResult","toolCallId":"tc1","toolName":"bash","content":[{"type":"text","text":"test result:\n ok"}],"isError":false}}
+{"type":"message","id":"r2","parentId":"r1","timestamp":"2026-12-01T10:00:06.000Z","message":{"role":"toolResult","toolCallId":"tc2","toolName":"edit","content":[{"type":"text","text":"stale tag"}],"isError":true}}
+{"type":"compaction","id":"c1","parentId":"r2","timestamp":"2026-12-01T10:00:07.000Z","summary":"SUMMARY: the codename is BLUEBIRD.","firstKeptEntryId":"u2","tokensBefore":1000}
+{"type":"message","id":"d1","parentId":"c1","timestamp":"2026-12-01T10:00:08.000Z","message":{"role":"developer","content":[{"type":"text","text":"DEVNOTICE"}]}}
+{"type":"message","id":"s1","parentId":"d1","timestamp":"2026-12-01T10:00:09.000Z","message":{"role":"user","content":[{"type":"text","text":"SYNTHETIC continue"}],"attribution":"agent","synthetic":true}}
+{"type":"custom_message","id":"cm","parentId":"s1","timestamp":"2026-12-01T10:00:10.000Z","customType":"skill-prompt","content":"INJECTED","display":true}
+{"type":"custom","id":"cu","parentId":"cm","timestamp":"2026-12-01T10:00:10.500Z","customType":"tool_execution_start","data":{"text":"CUSTOMDATA"}}
+{"type":"message","id":"b1","parentId":"cu","timestamp":"2026-12-01T10:00:11.000Z","message":{"role":"bashExecution","command":"ls -la","output":"README.md\n","exitCode":0,"cancelled":false,"truncated":false}}
+{"type":"message","id":"b2","parentId":"b1","timestamp":"2026-12-01T10:00:12.000Z","message":{"role":"bashExecution","command":"EXCLUDED","output":"","exitCode":0,"excludeFromContext":true}}
+{"type":"message","id":"f1","parentId":"b2","timestamp":"2026-12-01T10:00:13.000Z","message":{"role":"fileMention","files":[{"path":"/repo/src/lib.rs","content":"FILECONTENT"}]}}
+{"type":"message","id":"u3","parentId":"f1","timestamp":"2026-12-01T10:00:14.000Z","message":{"role":"user","content":[{"type":"text","text":"ABANDONED"}],"attribution":"user"}}
+{"type":"message","id":"a3","parentId":"u3","timestamp":"2026-12-01T10:00:15.000Z","message":{"role":"assistant","content":[{"type":"text","text":"ABANDONED answer"}]}}
+{"type":"branch_summary","id":"bs","parentId":"f1","timestamp":"2026-12-01T10:00:16.000Z","fromId":"a3","summary":"Tried another approach."}
+{"type":"message","id":"u4","parentId":"bs","timestamp":"2026-12-01T10:00:17.000Z","message":{"role":"user","content":[{"type":"text","text":"Which files?"},{"type":"image","data":"AAAA","mimeType":"image/png"}],"attribution":"user"}}
+{"type":"message","id":"a4","parentId":"u4","timestamp":"2026-12-01T10:00:18.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc3","name":"todo","arguments":{"i":"Planning work","op":"init"}},{"type":"text","text":"Done."}],"model":"claude-x"}}
+{"type":"message","id":"r4","parentId":"a4","timestamp":"2026-12-01T10:00:19.000Z","message":{"role":"toolResult","toolCallId":"tc3","toolName":"todo","content":[{"type":"text","text":"ok"}]}}
+{"type":"message","id":"cut","parentId":"r4","timestamp":"2026-12-01T10:00:20

@@ -728,6 +728,7 @@ impl ChatHost for DraftHost {
         {
             let source = match source.kind {
                 SourceKind::Pi => "pi",
+                SourceKind::Omp => "omp",
                 SourceKind::Claude => "Claude Code",
             };
             let plural = if earlier == 1 { "" } else { "s" };
