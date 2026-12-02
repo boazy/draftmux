@@ -274,3 +274,19 @@ fn converts_the_omp_branch_after_its_latest_compaction() {
     assert_eq!(entries[0]["cwd"], "/repo");
     assert_eq!(entries[entries.len() - 2]["modelId"], "claude-sonnet-5-5");
 }
+
+#[test]
+fn keeps_the_active_omp_branch_after_off_branch_usage() {
+    let expected = convert_omp(OMP, Path::new("/repo"), &sonnet()).unwrap();
+    // Usage of a side request started at an old entry, written last.
+    let mut session = OMP.to_vec();
+    session.extend_from_slice(
+        br#"{"type":"model_usage","id":"mu","parentId":"u1","timestamp":"2026-12-01T10:00:21.000Z","purpose":"title-fork","activeLeafId":"r4"}"#,
+    );
+    session.push(b'\n');
+    let converted = convert_omp(&session[..], Path::new("/repo"), &sonnet()).unwrap();
+    assert_eq!(
+        messages(&entries(&converted)),
+        messages(&entries(&expected))
+    );
+}

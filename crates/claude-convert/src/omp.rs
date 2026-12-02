@@ -41,14 +41,23 @@ fn parse(reader: impl BufRead) -> Result<Vec<Value>> {
     Ok(entries)
 }
 
-/// The entries from the root to the last entry, following `parentId`.
+/// The entries from the root to the active leaf, following `parentId`. The
+/// leaf is the last entry, unless that entry names another as the active
+/// leaf: omp records usage of a side request (a title, a job caption) under
+/// the entry that started it, off the branch the user is on, with
+/// `activeLeafId` keeping that branch.
 fn branch(entries: &[Value]) -> Vec<&Value> {
     let by_id: HashMap<&str, &Value> = entries
         .iter()
         .filter_map(|entry| Some((entry["id"].as_str()?, entry)))
         .collect();
     let mut branch = Vec::new();
-    let mut next = entries.last();
+    let mut next = entries.last().map(|last| {
+        last["activeLeafId"]
+            .as_str()
+            .and_then(|id| by_id.get(id).copied())
+            .unwrap_or(last)
+    });
     // Bounded, so a parent cycle in a damaged file can't loop forever.
     while let Some(entry) = next
         && branch.len() < entries.len()
