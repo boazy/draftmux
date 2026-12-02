@@ -293,3 +293,66 @@ fn keeps_the_active_omp_branch_after_off_branch_usage() {
         messages(&entries(&expected))
     );
 }
+
+/// An omp session with `entries` chained by `parentId` in order.
+fn omp_session(entries: &[serde_json::Value]) -> Vec<u8> {
+    let mut lines = vec![
+        r#"{"type":"title","v":1,"title":"t"}"#.to_owned(),
+        r#"{"type":"session","version":3,"id":"s","timestamp":"t","cwd":"/repo"}"#.to_owned(),
+    ];
+    let mut parent = serde_json::Value::Null;
+    for (i, entry) in entries.iter().enumerate() {
+        let mut entry = entry.clone();
+        let id = format!("e{i}");
+        entry["id"] = id.clone().into();
+        entry["parentId"] = parent;
+        entry["timestamp"] = "2026-12-01T10:00:00.000Z".into();
+        parent = id.into();
+        lines.push(entry.to_string());
+    }
+    (lines.join("\n") + "\n").into_bytes()
+}
+
+fn user(text: &str) -> serde_json::Value {
+    serde_json::json!({ "type": "message", "message": { "role": "user", "content": text } })
+}
+
+#[test]
+fn omp_context_starts_after_the_latest_clear() {
+    // The fixture's history, its compaction summary included, then `/clear`.
+    let mut session = OMP.to_vec();
+    session.extend_from_slice(concat!(
+        r#"{"type":"reset_boundary","id":"rb","parentId":"r4","timestamp":"2026-12-01T10:00:21.000Z"}"#,
+        "\n",
+        r#"{"type":"message","id":"u9","parentId":"rb","timestamp":"2026-12-01T10:00:22.000Z","message":{"role":"user","content":"After clear"}}"#,
+        "\n",
+    ).as_bytes());
+    let converted = convert_omp(&session[..], Path::new("/repo"), &sonnet()).unwrap();
+    assert_eq!(messages(&entries(&converted)), [("user", "After clear")]);
+    assert!(!converted.jsonl.contains("BLUEBIRD"));
+}
+
+#[test]
+fn omp_compaction_after_a_clear_keeps_nothing_from_before_it() {
+    let session = omp_session(&[
+        user("Before clear"),
+        serde_json::json!({ "type": "reset_boundary" }),
+        user("After clear"),
+        // Kept from `e0`, before the `/clear`: the `/clear` bounds it.
+        serde_json::json!({ "type": "compaction", "summary": "S", "firstKeptEntryId": "e0" }),
+        user("Next"),
+    ]);
+    let converted = convert_omp(&session[..], Path::new("/repo"), &sonnet()).unwrap();
+    assert_eq!(
+        messages(&entries(&converted)),
+        [
+            (
+                "user",
+                "The conversation history before this point was compacted into the following \
+                 summary:\n\n<summary>\nS\n</summary>"
+            ),
+            ("user", "After clear"),
+            ("user", "Next"),
+        ]
+    );
+}

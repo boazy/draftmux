@@ -71,10 +71,17 @@ fn branch(entries: &[Value]) -> Vec<&Value> {
     branch
 }
 
-/// The branch's conversation. After a compaction, its summary stands in for
-/// the entries before the first one it kept.
+/// The branch's conversation. It starts after the latest `/clear`
+/// (`reset_boundary`); after a later compaction, its summary stands in for
+/// the entries before the first one it kept, which never reach back past
+/// that `/clear`.
 fn turns<'a>(branch: &[&'a Value], cwd: &Path) -> Vec<Turn<'a>> {
     let mut turns = Vec::new();
+    let reset = branch
+        .iter()
+        .rposition(|entry| entry["type"] == "reset_boundary")
+        .map_or(0, |at| at + 1);
+    let branch = &branch[reset..];
     let compaction = branch
         .iter()
         .rposition(|entry| entry["type"] == "compaction");
@@ -92,10 +99,14 @@ fn turns<'a>(branch: &[&'a Value], cwd: &Path) -> Vec<Turn<'a>> {
             }
             let first_kept = compaction["firstKeptEntryId"].as_str();
             let before = &branch[..at];
-            let from = before
-                .iter()
-                .position(|entry| first_kept.is_some() && entry["id"].as_str() == first_kept)
-                .unwrap_or(before.len());
+            // A first kept entry before the `/clear` keeps everything after it.
+            let from = match first_kept {
+                Some(id) => before
+                    .iter()
+                    .position(|entry| entry["id"].as_str() == Some(id))
+                    .unwrap_or(if reset > 0 { 0 } else { before.len() }),
+                None => before.len(),
+            };
             before[from..]
                 .iter()
                 .chain(&branch[at + 1..])
