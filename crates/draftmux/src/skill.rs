@@ -175,10 +175,20 @@ fn install(
     let agents_link = ((!profiles.is_empty() || !omp.is_empty())
         && fs::symlink_metadata(&agents_skill).is_ok())
     .then_some(agents_skill.as_path());
-    let claude_skill = claude.map(|dir| dir.join("skills").join(NAME));
+    let claude_skills = claude.map(|dir| dir.join("skills"));
+    // `~/.claude/skills` may itself link to `~/.agents/skills`; the agents
+    // skill is then Claude Code's own, and linking it would replace it with
+    // a link to itself.
+    let shared = claude_skills.as_deref().is_some_and(|dir| {
+        matches!(
+            (fs::canonicalize(dir), fs::canonicalize(agents_skills)),
+            (Ok(a), Ok(b)) if a == b
+        )
+    });
+    let claude_skill = claude_skills.map(|dir| dir.join(NAME));
     if let Some(path) = &claude_skill {
         let want = match agents_link {
-            Some(target) if is_skill(target) => Want::Link(target),
+            Some(target) if !shared && is_skill(target) => Want::Link(target),
             _ => Want::Stub,
         };
         entries.push(Entry {
@@ -493,6 +503,35 @@ mod tests {
         assert_eq!(
             fs::read_link(home.join(".omp/agent/skills/draftmux")).unwrap(),
             claude.join("skills/draftmux")
+        );
+    }
+
+    #[test]
+    fn keeps_the_agents_skill_when_claude_skills_links_to_it() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path();
+        let agents = home.join(".agents/skills");
+        fs::create_dir_all(agents.join(NAME)).unwrap();
+        fs::write(agents.join(NAME).join("SKILL.md"), STUB).unwrap();
+        let claude = home.join(".claude");
+        fs::create_dir(&claude).unwrap();
+        link_dir(&agents, claude.join("skills")).unwrap();
+        let profiles = [profile(home, "pi")];
+        fs::create_dir_all(home.join(".omp/agent")).unwrap();
+        let omp = omp_agent_dirs(home);
+
+        let entries = install(Some(&claude), &profiles, &omp, &agents);
+        assert_eq!(
+            outcomes(&entries),
+            [
+                "Claude Code: Present",
+                "pi: AgentsSkill",
+                "omp: AgentsSkill"
+            ]
+        );
+        assert_eq!(
+            fs::read_to_string(agents.join(NAME).join("SKILL.md")).unwrap(),
+            STUB
         );
     }
 
